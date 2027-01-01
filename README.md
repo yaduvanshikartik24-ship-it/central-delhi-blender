@@ -1,3 +1,41 @@
+# Delhi Shield · Air & Ground
+
+**[Play Delhi Shield](https://yaduvanshikartik24-ship-it.github.io/central-delhi-blender/defence/)** · [Play Ride Delhi](https://yaduvanshikartik24-ship-it.github.io/central-delhi-blender/game/) · [Credits](CREDITS.md)
+
+Fly an Indian fighter above the Central Vista or join the ground squad on Kartavya Path. Keep the city shield powered through three waves of Pakistani jets and infantry. This is a fictional single-player arcade campaign. The shield relay, unit positions, encounters and aircraft are invented for the game.
+
+[![Delhi Shield fighter and wingman banking over India Gate](renders/shield-air.jpg)](https://yaduvanshikartik24-ship-it.github.io/central-delhi-blender/defence/)
+
+Start on **Cadet**, **Pilot** or **Ace**. Let go of the steering controls to track a target automatically. Hold fire when the bracket turns gold. Watch the number next to the role switch to see how many enemies are on the other front. The computer takes over the role you leave, and your other teammates remain active. You can switch during the three-second respawn countdown.
+
+| Action | Desktop | Touch |
+| --- | --- | --- |
+| Bank or move sideways | A / D or left / right arrows | Drag the stick left or right |
+| Climb or advance, dive or retreat | W / S or up / down arrows | Drag up or down |
+| Boost or sprint | Hold Shift | Drag to the edge |
+| Fire | Hold Space or the primary mouse button | Hold Fire |
+| Switch pilot and soldier | Q | Tap Ground or Air |
+| Use Sky Pulse in the jet or Rally on the ground | E | Tap the ability |
+| Pause | Esc or P | Tap pause |
+| Mute or fullscreen | M or F | Tap the corresponding icon where supported |
+
+Sky Pulse targets nearby attacking aircraft. Rally hits nearby attackers on foot and repairs up to seven shield points. Each ability recharges independently. Chaining successful hits on different units increases your score. Personal bests stay on your device when local storage is available.
+
+[![Ground squad on Kartavya Path](renders/shield-ground.jpg)](https://yaduvanshikartik24-ship-it.github.io/central-delhi-blender/defence/)
+
+These images show the WebGL scenes without the interface. The game uses the same OpenStreetMap snapshot as the Blender project. It extrudes nearby footprints and uses an overhead texture for the distant city. It has a flat flight terrain, simplified buildings and a limited play area around the relay. A separate Canvas renderer projects the ground and units when WebGL 2 is unavailable. The two renderers share a fixed-step simulation. Visual detail and frame rate vary with the device.
+
+### Run and test the defence game
+
+Serve the repository root and visit `http://localhost:8000/defence/`. The game uses local ES modules and shared files in `game/`, including the Three.js bundle. Deploy both directories together. There are no server APIs or external asset downloads.
+
+```sh
+make test-defence
+python3 -m http.server 8000
+```
+
+The simulation tests cover a player win and an idle loss on each difficulty, deterministic replay, steering, supporting units, target selection, abilities, respawns and the final score. The menu illustration is separate from gameplay. Below are the cycling game and Blender workflows.
+
 # Ride Delhi · Central Delhi in Blender
 
 **[Play Ride Delhi](https://yaduvanshikartik24-ship-it.github.io/central-delhi-blender/game/)** · [Map check](renders/check_map.png) · [Build report](data/process_report.json) · [Credits and licenses](CREDITS.md)

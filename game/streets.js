@@ -1,7 +1,7 @@
 // The Vista's local frame has the gate at the origin. +X points across the
 // boulevard towards the south, +Z goes west along the central promenade.
 // All ornament, paving, fabric and vehicle meshes are generated here.
-function createStreets() {
+function createStreets({T, scene, renderer, lm, vista, blocked, roads, light, parks, footprints, bh, pointInRing}) {
   if (!lm.india_gate) return () => {};
   const [gx, gz] = lm.india_gate;
   const pi = Math.PI, signs = [-1, 1];
@@ -177,7 +177,7 @@ function createStreets() {
     return mat;
   }
   function updateLighting(){
-    const dusk=1-T.MathUtils.clamp(daylight,0,1);
+    const dusk=1-T.MathUtils.clamp(light(),0,1);
     for(const [mat,power] of emitters)mat.emissiveIntensity=power*dusk;
     for(const [mat,power] of translucent){
       mat.opacity=power*dusk;

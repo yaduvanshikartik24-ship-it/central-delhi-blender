@@ -92,3 +92,8 @@ verify: scene
 
 sun: data/layers.npz
 	$(PY) sun.py
+
+.PHONY: test-defence
+test-defence:
+	@for src in defence/*.js; do node --input-type=module --check < "$$src" || exit 1; done
+	node test_defence.mjs

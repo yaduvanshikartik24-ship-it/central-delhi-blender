@@ -36,3 +36,9 @@ Guide Gizmo Labs, *Build any city in 3D with Claude Code and Blender* (https://g
 ## Connaught Place
 
 The flag location and pole height come from [OpenStreetMap node 3686760511](https://www.openstreetmap.org/node/3686760511). Cloth proportions use the [Flag Foundation of India reference](https://d2lptvt2jijg6f.cloudfront.net/flagfoundation/custom/1602841928_independence_day.pdf). The animation, arcade shapes, shopfronts and street furniture were made for the game. Business signs are illustrative.
+
+## Delhi Shield
+
+- The game shares the mapped layers, tree render, street textures, skyline, Blender India Gate elevation, fonts and Three.js distribution credited above. The [data](game/data.js) and [exporter](export_game_data.py) are available alongside the game.
+- The fictional [aircraft, characters and relay](defence/models.js), [software rendering](defence/canvas.js), [game simulation](defence/sim.js) and [Web Audio sound effects](defence/sound.js) were created for this project with OpenAI Codex. The launch screen uses an original AI-generated aviation illustration. The two gameplay images were rendered from the WebGL scene.
+- The events and units in this entertainment scenario are fictional. The game has no affiliation with any military or government.

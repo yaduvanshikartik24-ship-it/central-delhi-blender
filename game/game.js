@@ -445,7 +445,7 @@ function buildStep(){
     materialize(fillGeometry(waterPolys,.002,0xffffff,0),waterMat);
     architecture?.install();
     addForest();
-    updateStreets=createStreets();
+    updateStreets=createStreets({T, scene, renderer, lm, vista, blocked, roads, light:()=>daylight, parks, footprints, bh, pointInRing});
   }
   buildMap();
   built=true;
