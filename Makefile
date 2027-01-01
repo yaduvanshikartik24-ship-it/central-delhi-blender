@@ -44,7 +44,7 @@ renders/check_map.png: process.py preview_map.py data/layers.npz config.json
 
 scene: out/central_delhi.blend
 
-out/central_delhi.blend: build_scene.py data/layers.npz config.json
+out/central_delhi.blend: build_scene.py blib.py monuments.py data/layers.npz config.json
 	mkdir -p out
 	$(BLENDER) --background --factory-startup --python-exit-code 1 --python build_scene.py -- --out out/central_delhi.blend
 

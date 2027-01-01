@@ -26,8 +26,8 @@ place, with the guide's credits carried over to the assets this build actually u
 | Turn footprints into buildings | Height tag first (435), then building:levels (2,149), otherwise a guess from the heights the map knows: within 600 m if at least 30 are known (9,308), else the whole city (22,865, median 13.6 m). Buildings under 70 m2 and types with a usual height get a set one (4,173). Random choices are seeded per building. |
 | Check a map before opening Blender | `renders/check_map.png`: every building by roof height, the river, parks, the anchor and the inner zones. |
 | Spend detail only where the camera goes | Inner zone 1500 m around the anchor plus Connaught Place (1,443 buildings with real windows, balconies, colonnades and rooftop tanks) and a plain outer city of 37,487 blocks in 500 m tiles. |
-| Let Blender build the scene | One headless script, `build_scene.py`, writes `central_delhi.blend`: collections, materials, cameras, 68,825 trees and thousands of street lamps as instances. |
-| Drape the real map | Three layers of Esri World Imagery: sharp (0.52 m/px over a 4.2 x 4.7 km rectangle), medium (2.1 m/px over the whole 12.3 km box), coarse (17 m/px over 60 km to the horizon). Tree canopy found in the sharp layer gives 26,729 trees off the buildings, roads and water; the medium layer adds 40,328 thinned with distance. |
+| Let Blender build the scene | One headless script, `build_scene.py`, writes `central_delhi.blend`: collections, materials, cameras, 69,903 trees and thousands of street lamps as instances. |
+| Drape the real map | Three layers of Esri World Imagery: sharp (0.52 m/px over a 4.2 x 4.7 km rectangle), medium (2.1 m/px over the whole 12.3 km box), coarse (17 m/px over 60 km to the horizon). Tree canopy found in the sharp layer gives 25,593 trees off the buildings, roads and water; the medium layer adds 42,542 thinned with distance. |
 | Add what the map doesn't know | 186 pitched roofs (a seeded mix, mostly on the bungalow-like houses), flat roofs with parapets, stair bulkheads, water tanks and AC units. Monuments in plain stone with real arches and domes: 10 matched by name, plus India Gate built as a 42 m arch with its INDIA lettering. |
 | Match the light to the photo | The photo already has shadows: India Gate is 42 m high and its shadow runs about 86 m towards the north-north-west, so the sun stands at azimuth 165.0 deg, elevation 26.0 deg (a winter morning; `renders/sun_check.jpg`). Sky: *Kloofendal 48d Partly Cloudy (Pure Sky)* from Poly Haven, shown to the camera only and turned so its sun lines up; the scene's own sky lights the city. Bevels in the shader, depth of field on the close cameras. |
 | Cameras and renders | Five named cameras (`hero_vista`, `india_gate`, `raisina_hill`, `connaught_place`, `parliament`). Test frames at low resolution, final frames in Cycles. |
@@ -43,7 +43,7 @@ Same camera, five stages, as in the guide:
 - Buildings: 38,930 (1,443 detailed, 37,487 plain blocks).
 - Heights: 83% are estimates. This is for visualisation, not planning.
 - Water: 4.3 km2 (the Yamuna), parks and green land: 28.7 km2.
-- Trees: 68,825 (1,768 from OpenStreetMap, 26,729 from canopy in the sharp layer, 40,328 thinned from canopy in the medium layer).
+- Trees: 69,903 (1,768 from OpenStreetMap, 25,593 from canopy in the sharp layer, 42,542 thinned from canopy in the medium layer).
 - Roads: 36,589 ways, railways: 1,163.
 
 ### Monuments (plain stone, arches and domes)
@@ -57,6 +57,14 @@ Same camera, five stages, as in the guide:
   - Rashtrapati Bhavan - rashtrapati_bhavan
   - North Block - secretariat
   - South Block - secretariat
+
+## Play it: Ride Delhi
+
+`game/index.html` is a self-contained browser game set in the same city, built from the same OpenStreetMap layers
+(`export_game_data.py`, `build_game.py`; three.js r160, MIT): fly over Central Delhi, land on a bike with F and ride
+anywhere, with the sun where the Blender scene has it. It is an original game in the spirit of browser
+"ride around the city" experiences; nothing in it is copied from another site. Map data (c) OpenStreetMap
+contributors (ODbL); no satellite imagery is used, so the game can be published.
 
 ## Renders
 

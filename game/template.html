@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Ride Delhi - Central Delhi by bike, built from OpenStreetMap</title>
+<meta name="description" content="Fly over Central Delhi, land on a bike and ride anywhere in your browser. An original game built from OpenStreetMap data, companion to the Blender scene of the Gizmo Labs city pipeline.">
+<style>
+  :root { --panel: rgba(18, 22, 28, 0.72); --ink: #f4f1ea; --accent: #e0b35a; --red: #c8382e; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #d3dbe0; color: var(--ink); font-family: "Segoe UI", system-ui, -apple-system, Roboto, "Noto Sans", sans-serif; }
+  #view, #view canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  .panel { position: fixed; background: var(--panel); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border-radius: 12px; padding: 10px 14px; box-shadow: 0 6px 24px rgba(0,0,0,0.25); }
+  #hud { top: 14px; left: 14px; min-width: 220px; }
+  #hud h1 { margin: 0 0 4px; font-size: 15px; letter-spacing: 0.18em; color: var(--accent); font-weight: 700; }
+  #place { font-size: 19px; font-weight: 600; line-height: 1.2; }
+  #sub { margin-top: 4px; font-size: 12.5px; opacity: 0.8; display: flex; gap: 10px; flex-wrap: wrap; }
+  #speed { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--ink); }
+  #buttons { top: 14px; right: 14px; display: flex; gap: 8px; padding: 8px; }
+  button { font: inherit; font-size: 13px; font-weight: 600; color: var(--ink); background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.25); border-radius: 8px; padding: 7px 12px; cursor: pointer; }
+  button:hover { background: rgba(255,255,255,0.2); }
+  button.primary { background: var(--accent); color: #1b1a17; border-color: transparent; }
+  #help { bottom: 14px; left: 14px; font-size: 12.5px; line-height: 1.55; max-width: 330px; }
+  #help b { color: var(--accent); font-weight: 700; }
+  #minimap { position: fixed; right: 14px; bottom: 14px; width: 220px; height: 220px; border-radius: 12px; box-shadow: 0 6px 24px rgba(0,0,0,0.25); background: #cdc3ad; }
+  #flash { position: fixed; top: 18px; left: 50%; transform: translate(-50%, -16px); background: var(--panel); padding: 10px 16px; border-radius: 10px; font-size: 14px; opacity: 0; transition: opacity 0.3s, transform 0.3s; pointer-events: none; max-width: 70vw; text-align: center; }
+  #flash.show { opacity: 1; transform: translate(-50%, 0); }
+  .hide { display: none !important; }
+  #credit { position: fixed; bottom: 14px; right: 246px; font-size: 11px; color: rgba(20,24,30,0.75); text-shadow: 0 0 6px rgba(255,255,255,0.6); text-align: right; }
+  #credit a { color: inherit; }
+  #loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 18px; background: linear-gradient(160deg, #c9d3da, #e3dccb); color: #2a2a2e; transition: opacity 0.5s; z-index: 10; }
+  #loading.hide { opacity: 0; pointer-events: none; }
+  #loading h1 { margin: 0; font-size: 34px; letter-spacing: 0.22em; color: #8a2a22; }
+  #loading p { margin: 0; max-width: 460px; text-align: center; line-height: 1.5; }
+  #bar { width: 320px; height: 6px; background: rgba(0,0,0,0.12); border-radius: 3px; overflow: hidden; }
+  #progress { height: 100%; width: 0; background: #8a2a22; transition: width 0.2s; }
+  #touch { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); display: none; gap: 10px; }
+  #touch button { width: 56px; height: 56px; font-size: 22px; }
+  @media (pointer: coarse) { #touch { display: flex; } #help { display: none; } #credit { display: none; } #minimap { width: 150px; height: 150px; } }
+  @media (max-width: 700px) { #place { font-size: 16px; } #hud { min-width: 0; } #help { display: none; } }
+</style>
+</head>
+<body>
+<div id="view"></div>
+<div id="loading">
+  <h1>RIDE DELHI</h1>
+  <p>Fly over Central Delhi, land on a bike and ride anywhere. The city is built from OpenStreetMap data: every building, road, park and tree is where the map has it.</p>
+  <div id="bar"><div id="progress"></div></div>
+</div>
+<div id="hud" class="panel">
+  <h1>RIDE DELHI</h1>
+  <div id="place">Central Delhi</div>
+  <div id="sub"><span id="mode">Flying</span><span id="speed">0</span><span id="camlabel">chase camera</span></div>
+</div>
+<div id="buttons" class="panel">
+  <button id="land" class="primary">Land here (F)</button>
+  <button id="takeoff" class="primary hide">Take off (R)</button>
+  <button id="cam">Camera (C)</button>
+  <button id="mapbtn">Map (M)</button>
+</div>
+<div id="help" class="panel">
+  <b>Fly</b>: click the view, then move the mouse to look. W A S D to move, Space / Shift for up and down, Ctrl to speed up.<br>
+  <b>Ride</b>: W pedals, S brakes, A and D steer, Shift sprints. Drag to look around, scroll to zoom. C changes the camera.
+</div>
+<canvas id="minimap" width="220" height="220"></canvas>
+<div id="credit">Map data <a href="https://www.openstreetmap.org/copyright">&copy; OpenStreetMap contributors</a> (ODbL) &middot; <a href="https://github.com/yaduvanshikartik24-ship-it/central-delhi-blender">scene and pipeline</a></div>
+<div id="flash"></div>
+<div id="touch"><button id="btnA">&#9664;</button><button id="btnW">&#9650;</button><button id="btnS">&#9660;</button><button id="btnD">&#9654;</button></div>
+<!--DATA-->
+<!--THREE-->
+<!--GAME-->
+</body>
+</html>

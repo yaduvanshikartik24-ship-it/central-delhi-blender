@@ -586,6 +586,8 @@ def main():
                             roof_eave_of_ring.append(len(roof_eave_end) - 2)
                         else:
                             roof_eave_of_ring.append(-1)
+                    else:
+                        roof_eave_of_ring.append(-1)   # one entry per roof ring, so ring indices line up
     log(f"pitched roofs: {n_pitch} buildings, {len(roof_ring_end) - 1} rings")
 
     # ---- flatten building rings

@@ -123,6 +123,23 @@ def data_tests():
                     ok_near = False
     check(ok_wind, "every roof ring is wound like its eave ring")
     check(ok_near, f"roof levels line up vertex by vertex (worst shift beyond shrink and inset {worst:.1f} m)")
+    # every eave ring sits just outside its footprint ring, wound the same way, one point per vertex
+    exy, eend, eof = L["rf_eave_xy"], L["rf_eave_end"], L["rf_eave_of_ring"]
+    ok_eave, n_eave = True, 0
+    for r in range(len(rf_end) - 1):
+        if rf_level[r] != 0:
+            continue
+        if eof[r] < 0:
+            ok_eave = False
+            continue
+        A, E = rf_xy[rf_end[r]:rf_end[r + 1]], exy[eend[eof[r]]:eend[eof[r] + 1]]
+        d = np.linalg.norm(A - E, axis=1)
+        sa = np.sum(A[:, 0] * np.roll(A[:, 1], -1) - np.roll(A[:, 0], -1) * A[:, 1])
+        se = np.sum(E[:, 0] * np.roll(E[:, 1], -1) - np.roll(E[:, 0], -1) * E[:, 1])
+        n_eave += 1
+        if len(E) != len(A) or d.min() < 0.05 or d.max() > 3.0 or (sa > 0) != (se > 0):
+            ok_eave = False
+    check(ok_eave and n_eave == n, f"every roof has an eave ring 0.45 m outside its footprint, wound the same way ({n_eave:,})")
 
     # trees: none on water, none inside a building
     t = L["t_xy"]

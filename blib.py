@@ -123,22 +123,36 @@ class MeshBuilder:
                 self.face((idx[a], idx[c], idx[b]), mat)
         return len(tris)
 
-    def band(self, ring_a, ring_b, z_a, z_b, mat, col):
-        """Quads between two rings with the same vertex count (a loft). Zero-area quads are skipped:
-        a nearest-point resampled ring can put several vertices on one corner."""
+    def band(self, ring_a, ring_b, z_a, z_b, mat, col, up=False):
+        """Faces between two rings with the same vertex count (a loft). Zero-area faces are skipped:
+        a nearest-point resampled ring can put several vertices on one corner. With `up` (a roof
+        surface) every face is a triangle wound to face upwards: where an inset level collapses a
+        thin arm of the footprint the quad would fold, and a folded quad's normal is ambiguous."""
         n = len(ring_a)
         for i in range(n):
             j = (i + 1) % n
-            ax, ay, az = ring_a[i][0], ring_a[i][1], z_a
-            bx, by, bz = ring_a[j][0], ring_a[j][1], z_a
-            cx, cy, cz = ring_b[j][0], ring_b[j][1], z_b
-            ux, uy, uz = (bx - ax, by - ay, bz - az)
-            vx, vy, vz = (cx - ax, cy - ay, cz - az)
-            nx, ny, nz = uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx
-            if nx * nx + ny * ny + nz * nz < 1e-10:
+            quad = [(ring_a[i][0], ring_a[i][1], z_a), (ring_a[j][0], ring_a[j][1], z_a),
+                    (ring_b[j][0], ring_b[j][1], z_b), (ring_b[i][0], ring_b[i][1], z_b)]
+            if up:
+                for tri in ((quad[0], quad[1], quad[2]), (quad[0], quad[2], quad[3])):
+                    (ax, ay, az), (bx, by, bz), (cx, cy, cz) = tri
+                    ux, uy, uz = bx - ax, by - ay, bz - az
+                    vx, vy, vz = cx - ax, cy - ay, cz - az
+                    nz = ux * vy - uy * vx
+                    if abs(nz) < 1e-9:
+                        continue
+                    order = tri if nz > 0 else (tri[0], tri[2], tri[1])
+                    self.face(tuple(self.vert(*p, col) for p in order), mat)
                 continue
-            self.quad(self.vert(*ring_a[i], z_a, col), self.vert(*ring_a[j], z_a, col),
-                      self.vert(*ring_b[j], z_b, col), self.vert(*ring_b[i], z_b, col), mat)
+            (ax, ay, az), (bx, by, bz), (cx, cy, cz), (dx, dy, dz) = quad
+            ux, uy, uz = cx - ax, cy - ay, cz - az
+            vx, vy, vz = dx - bx, dy - by, dz - bz
+            if ux * vx + uy * vy + uz * vz < 0:  # the diagonals point against each other: folded
+                pass
+            nx, ny, nzz = uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx
+            if nx * nx + ny * ny + nzz * nzz < 1e-10:
+                continue
+            self.quad(self.vert(*quad[0], col), self.vert(*quad[1], col), self.vert(*quad[2], col), self.vert(*quad[3], col), mat)
 
     def box(self, cx, cy, z0, sx, sy, h, mat, col, yaw=0.0):
         c, s = math.cos(yaw), math.sin(yaw)

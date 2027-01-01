@@ -92,6 +92,14 @@ Same camera, five stages, as in the guide:
 ### Monuments (plain stone, arches and domes)
 {mon_list}
 
+## Play it: Ride Delhi
+
+`game/index.html` is a self-contained browser game set in the same city, built from the same OpenStreetMap layers
+(`export_game_data.py`, `build_game.py`; three.js r160, MIT): fly over Central Delhi, land on a bike with F and ride
+anywhere, with the sun where the Blender scene has it. It is an original game in the spirit of browser
+"ride around the city" experiences; nothing in it is copied from another site. Map data (c) OpenStreetMap
+contributors (ODbL); no satellite imagery is used, so the game can be published.
+
 ## Renders
 
 Final frames, 1920x1080 in Cycles (the hero also at 3840x2160):

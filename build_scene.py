@@ -721,7 +721,7 @@ if len(rf_end) > 1:
                 if k == 0:
                     A = eave_ring(rr_a) or offset_ring(A, -0.45)
                     za += 0.12
-                mb.band(A, B, z0 + h + za, z0 + h + zb, SLOT["roof_tiles"], tint)
+                mb.band(A, B, z0 + h + za, z0 + h + zb, SLOT["roof_tiles"], tint, up=True)
         top = levels[keys[-1]]
         cap_rings = [[(float(x), float(y)) for x, y in rf_xy[rf_end[r]:rf_end[r + 1]]] for r in top]
         mb.cap(cap_rings, z0 + h + float(rf_z[top[0]]), SLOT["roof_tiles"], tint)
