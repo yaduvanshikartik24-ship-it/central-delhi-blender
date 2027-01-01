@@ -889,16 +889,24 @@ except Exception as exc:  # noqa: BLE001
 
 # textures the libraries reference with their own relative paths: point them at data/assets/textures,
 # and halve their resolution in memory (they are seen on 68,000 small instances)
-TEX_FILES = {f.lower(): f for f in os.listdir(os.path.join(ASSETS, "textures"))}   # the libraries use lowercase names
-for img in bpy.data.images:
-    if img.size[0] == 0 and img.filepath:
-        real = TEX_FILES.get(os.path.basename(img.filepath.replace("\\", "/")).lower())
-        if real:
-            img.filepath = os.path.join(ASSETS, "textures", real)
-            img.reload()
-    if img.size[0] > 1024 and img.users and any(m.name.startswith(("jacaranda", "street_lamp")) for m in bpy.data.materials if m.use_nodes and any(n.type == "TEX_IMAGE" and n.image == img for n in m.node_tree.nodes)):
-        img.scale(1024, int(1024 * img.size[1] / img.size[0]))
-    img.use_half_precision = True
+def fix_asset_textures():
+    """Point the textures the asset libraries reference at data/assets/textures (matched without regard
+    to case: the libraries use lowercase names, the files are capitalised) and shrink them: they are
+    seen on tens of thousands of small instances. Called again after every asset load."""
+    TEX_FILES = {f.lower(): f for f in os.listdir(os.path.join(ASSETS, "textures"))}
+    for img in bpy.data.images:
+        if img.size[0] == 0 and img.filepath:
+            base = os.path.basename(img.filepath.replace("\\", "/")).lower().replace("_diff_2k", "_diffuse_2k")
+            real = TEX_FILES.get(base)
+            if real:
+                img.filepath = os.path.join(ASSETS, "textures", real)
+                img.reload()
+        if img.size[0] > 1024 and img.users and any(m.name.startswith(("jacaranda", "street_lamp")) for m in bpy.data.materials if m.use_nodes and any(n.type == "TEX_IMAGE" and n.image == img for n in m.node_tree.nodes)):
+            img.scale(1024, int(1024 * img.size[1] / img.size[0]))
+        img.use_half_precision = True
+
+
+fix_asset_textures()
 
 # lamps along the wider streets of the inner zones
 rd_xy, rd_end, rd_attr = L["rd_xy"], L["rd_end"], L["rd_attr"]
@@ -927,6 +935,7 @@ for k in range(len(rd_end) - 1):
 try:
     lamps = load_asset_collection(os.path.join(ASSETS, "street_lamp_01.blend"), "street_lamp_01") + \
         load_asset_collection(os.path.join(ASSETS, "street_lamp_02.blend"), "street_lamp_02")
+    fix_asset_textures()
     if lamps:
         instancer("Street_Lamps", lamps, lamp_pts, lamp_sizes, 11, "Street_Props", random_pick=True)
     log(f"street lamps: {len(lamp_pts)} instances")

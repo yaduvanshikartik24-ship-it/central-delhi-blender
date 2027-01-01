@@ -14,7 +14,7 @@ for t in red_sandstone_wall large_sandstone_blocks clay_roof_tiles_02 painted_pl
 done
 cp data/assets/*.hdr data/assets/Cinzel.ttf "$DEST/data/assets/"
 cp data/assets/textures/* "$DEST/data/assets/textures/"
-cp data/imagery/inner.jpg data/imagery/medium.jpg data/imagery/coarse.jpg "$DEST/data/imagery/"
+cp data/imagery/inner.jpg data/imagery/medium.jpg data/imagery/coarse.jpg data/imagery/flat_colour.jpg "$DEST/data/imagery/"
 cp -r renders/final renders/stage "$DEST/renders/"
 cp renders/check_map.png renders/sun_check.jpg renders/stages_hero_vista.jpg "$DEST/renders/" 2>/dev/null || true
 cp *.py config.json Makefile NOTES.md render_all.sh package.sh "$DEST/pipeline/"
