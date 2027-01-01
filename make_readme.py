@@ -113,6 +113,8 @@ The check map: `renders/check_map.png`. The five stages of one camera: `renders/
 ## Files
 
 - `scene/central_delhi.blend` - the scene (Blender 4.5). Textures and imagery are referenced relative to it, from `data/assets/` and `data/imagery/`.
+- `scene/central_delhi_showcase.glb` - the central area as one glTF file (plain blocks of the detailed zone, monuments, pitched
+  roofs, water, a reduced copy of the imagery and low-poly trees; `export_glb.py`) for viewers that do not open `.blend` files.
 - `renders/` - the final frames (`final/`, the hero also as `hero_vista_final_4k.png`), the five stage frames (`stage/`), the stage strip and the check map.
 - `pipeline/` - every stage script, the config, the Makefile and the tests, so the city can be rebuilt or moved to another place.
 
