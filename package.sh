@@ -2,7 +2,7 @@
 # Assemble the deliverable folder next to the project (and a zip of it):
 #   central_delhi/scene/central_delhi.blend   (textures referenced relative to ../data)
 #   central_delhi/data/assets, central_delhi/data/imagery
-#   central_delhi/renders, central_delhi/pipeline, README.md, CREDITS.md
+#   central_delhi/renders, central_delhi/pipeline, central_delhi/game, README.md, CREDITS.md
 set -eu
 cd "$(dirname "$0")"
 DEST="${1:-/home/z/projects/blender/download/central_delhi}"
@@ -19,6 +19,7 @@ cp -r renders/final renders/stage "$DEST/renders/"
 cp renders/check_map.png renders/sun_check.jpg renders/stages_hero_vista.jpg "$DEST/renders/" 2>/dev/null || true
 cp *.py config.json Makefile NOTES.md render_all.sh package.sh "$DEST/pipeline/"
 cp README.md CREDITS.md "$DEST/" 2>/dev/null || true
+cp -r game "$DEST/game"                      # the browser game (self-contained page and its sources)
 du -sh "$DEST"/* | sort -h
 cd "$(dirname "$DEST")"
 rm -f central_delhi_3d.zip

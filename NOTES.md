@@ -20,6 +20,9 @@ Read this first in a new session, then `make all` to rebuild.
 - `render_all.sh` all stage frames, all final frames, the 4K hero
 - `test_layers.py` geometry tests (+ `--scene` for the roof test inside Blender)
 - `make_readme.py`, `make_montage.py`, `package.sh` the deliverable
+- `export_game_data.py`, `build_game.py` -> `game/index.html`: Ride Delhi, a self-contained browser game (fly over
+  the city, land on a bike, ride anywhere) built from the same layers with three.js. Published in the repository
+  and on its GitHub Pages site; no imagery in it.
 
 Large downloads are cached in `/tmp/central_delhi_cache` (CENTRAL_DELHI_CACHE).
 

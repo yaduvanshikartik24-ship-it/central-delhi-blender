@@ -13,3 +13,6 @@ __pycache__/
 renders/final/*_tile*.png
 renders/final/hero_vista_final_4k.png
 renders/closeup/
+
+# ZCode Sites deployment stage
+.zcode-site/
