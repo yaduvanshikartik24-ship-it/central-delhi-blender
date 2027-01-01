@@ -43,6 +43,8 @@ function makeSoftwareView() {
     if(!bins.has(key)) bins.set(key,[]);
     bins.get(key).push({type,x,z,size,info});
   }
+  // OSM node 3686760511, distinct from the centre of the park.
+  put('nationalFlag',635.8411,-2048.3711,63);
   for(let k=0;k<tsize.length;k++){
     const x=txy[k*2]*S, z=-txy[k*2+1]*S;
     if(x>-380 && x<1750 && Math.abs(z-lm.india_gate[1]-(x-lm.india_gate[0])*Math.tan(theta))<9.5)continue;
@@ -74,6 +76,29 @@ function makeSoftwareView() {
     for(const [x,z] of pts){x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z);}
     return {pts,w,x0,x1,z0,z1};
   });
+  // Trace the inner carriageway rather than drawing a perfect circle.
+  const inner=roadBounds.find(r=>r.w>6 && r.x1-r.x0>225 && r.x1-r.x0<285 &&
+    r.z1-r.z0>225 && r.z1-r.z0<285 && r.pts.length>25 &&
+    Math.hypot((r.x0+r.x1)/2-666,(r.z0+r.z1)/2+2129)<24);
+  if(inner){
+    const mx=(inner.x0+inner.x1)/2,mz=(inner.z0+inner.z1)/2;
+    for(let i=1;i<inner.pts.length-1;i+=3){
+      const [x,z]=inner.pts[i],d=Math.hypot(x-mx,z-mz);
+      const nx=(x-mx)/d,nz=(z-mz)/d;
+      const lx=x+nx*(inner.w*.5+2.6),lz=z+nz*(inner.w*.5+2.6);
+      if(blocked(lx,lz))continue;
+      put('lamp',lx,lz,5.3);
+      for(const shift of [-2.1,-1.1,1.1,2.1])put('pot',lx+shift*nz,lz-shift*nx,.85);
+    }
+  }
+  const stone=surface(48);
+  stone.fillStyle='#af8a6a';stone.fillRect(0,0,48,48);
+  for(let i=0;i<4;i++)for(let j=0;j<8;j++){
+    stone.fillStyle=['#d7b68c','#d3ae8d','#d2b89b','#dabe9b'][(i*i+j*3+i*j)%4];
+    stone.fillRect(i*12,j*6,11,5);
+  }
+  const paving=plan.createPattern(stone.canvas,'repeat');
+  paving.setTransform(new DOMMatrix().scale(1/pp));
   const groundArt=(img,fallback,scale)=>{
     if(!loaded(img))return fallback;
     const pat=plan.createPattern(img,'repeat');
@@ -93,7 +118,8 @@ function makeSoftwareView() {
       for(const hole of shape.holes)path(hole);
       plan.fill('evenodd');
     };
-    plan.fillStyle='#c1b092'; plan.fillRect(x-108,z-108,216,216);
+    plan.fillStyle=Math.hypot(x-666,z+2129)<440?paving:'#c1b092';
+    plan.fillRect(x-108,z-108,216,216);
     for (const shape of parks) if(visible(shape)) {
       fill(shape,grass); fill(shape,'#59803268');
     }
@@ -102,11 +128,22 @@ function makeSoftwareView() {
     const stroke=(pts,w,color)=>{
       plan.beginPath(); path(pts); plan.strokeStyle=color;plan.lineWidth=w;plan.stroke();
     };
-    const list=roadBounds.filter(visible);
+    const list=roadBounds.filter(visible).sort((a,b)=>a.w-b.w);
+    // Paved shoulders, painted kerbs and worn lane stripes are baked into
+    // the local map. Asphalt is the last pass so junctions remain open.
+    const major=list.filter(r=>r.w>=8);
+    for(const r of major)stroke(r.pts,r.w+4.5,paving);
     for(const r of list) stroke(r.pts,r.w+.6,'#c6af94');
-    for(const r of list) stroke(r.pts,r.w,r.w>=3?road:'#d1bb9a');
+    plan.lineCap='butt';
+    for(const r of major)stroke(r.pts,r.w+.61,'#383936');
+    plan.setLineDash([1.3,1.3]);
+    for(const r of major)stroke(r.pts,r.w+.61,'#e6dbb9');
+    plan.setLineDash([]);
+    for(const r of major)stroke(r.pts,r.w,'#f9eccc');
+    plan.lineCap='round';
+    for(const r of list) stroke(r.pts,r.w>=8?r.w-.26:r.w,r.w>=3?road:'#d1bb9a');
     plan.setLineDash([3,5]);
-    for(const r of list)if(r.w>=10)stroke(r.pts,.14,'#f9dea1');
+    for(const r of major)stroke(r.pts,.14,'#f9dea1');
     plan.setLineDash([]);
     plan.save();
     plan.translate(...lm.india_gate);plan.rotate(theta);
@@ -203,6 +240,67 @@ function makeSoftwareView() {
   }
   makeFacade();
 
+  // Reuse one painted bay per lighting condition. The OSM arcs are short
+  // straight edges, so the number of bays follows each edge's length.
+  function arcadeBay(shaded,variant) {
+    const c=surface(112,300);
+    const rect=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h);};
+    const ivory='#fff7e4', stone='#d8cdb6';
+    rect(0,0,112,300,'#f2e8d5');
+    // Roof balustrade, coping and the dark shadow beneath the cornice.
+    for(let x=1;x<112;x+=11){
+      rect(x,4,7,17,'#a99882');rect(x+1,8,6,13,'#bdae99');
+      rect(x+6,7,2,14,ivory);
+    }
+    for(const [y,h,col] of [[0,4,ivory],[21,5,stone],[26,6,ivory],[32,8,'#918575'],[40,4,stone],
+      [126,7,'#998e82'],[133,8,ivory],[141,4,'#bbab95'],[145,7,ivory]])rect(0,y,112,h,col);
+    // Arched upper sash, fanlight, clerestory and projecting sill.
+    for(const [x,y,r,col] of [[58,83,31,'#bdae95'],[55,80,30,ivory],[55,80,22,'#38444a']]){
+      c.beginPath();c.arc(x,y,r,Math.PI,Math.PI*2);c.fillStyle=col;c.fill();
+      rect(x-r,y,2*r,122-y,col);
+    }
+    rect(36,83,38,34,'#536364');
+    for(let i=0;i<=6;i++){
+      const a=pi*i/6;
+      c.strokeStyle='#cabda9';c.lineWidth=2;
+      c.beginPath();c.moveTo(55,80);c.lineTo(55+22*Math.cos(a),80-22*Math.sin(a));c.stroke();
+    }
+    rect(53,80,3,40,ivory);rect(33,94,44,2,stone);
+    rect(22,119,68,6,ivory);rect(25,125,66,4,'#998972');
+    // Recessed promenade, shopfront glazing, column bases and capitals.
+    rect(0,152,112,132,'#493e35');rect(0,164,112,115,'#64574b');
+    rect(12,184,88,87,'#202e34');rect(20,192,31,69,'#43545a');rect(57,192,35,69,'#32444a');
+    const tint=['#3e544d','#914934','#254057','#6b4925'][variant];
+    rect(20,207,72,3,'#1a2c35');rect(17,165,85,19,tint);
+    rect(17,183,85,2,'#edc084');
+    c.font='bold 11px serif';c.textAlign='center';c.fillStyle='#ffe9be';
+    c.fillText(['BOOKS','CAFÉ','TEXTILES','TEA'][variant],60,178);
+    for(let i=0;i<4;i++){
+      rect(19+20*i,188,19,6,'#f2d69b56');
+      rect(20+20*i,191,1.4,70,'#c8d7de5c');
+      rect(23+20*i,248-(i*5+variant*3)%11,9,12,'#d6ae746b');
+    }
+    if(variant%2===1) {
+      for(let j=0;j<8;j++)rect(33,84+j*4,44,2,'#dfcbae6b');
+    }
+    rect(0,271,112,13,'#a8997f');rect(0,284,112,16,'#dfcfab');
+    rect(0,284,112,2,'#f9f0d7');rect(0,291,112,3,'#988873');
+    const shaft=c.createLinearGradient(0,0,20,0);
+    shaft.addColorStop(0,'#948a77');shaft.addColorStop(.31,'#d4c9b4');
+    shaft.addColorStop(.75,ivory);shaft.addColorStop(1,'#ddd0b8');
+    rect(16,157,12,118,'#171a214f');rect(0,161,20,112,shaft);
+    for(const [y,w,h,col] of [[152,28,6,ivory],[158,24,3,'#b7a98c'],[161,23,5,ivory],
+      [166,21,3,'#998d7b'],[261,22,5,ivory],[266,24,4,stone],[270,27,14,ivory]])rect(0,y,w,h,col);
+    if(shaded) rect(0,0,112,300,'#23324447');
+    return c.canvas;
+  }
+  const arcades=[false,true].map(shaded=>[0,1,2,3].map(variant=>arcadeBay(shaded,variant)));
+  const [cpX,cpZ]=lm.connaught_place;
+  const arcadeBlocks=new Set(footprints.filter(b=>
+    Math.hypot((b.x0+b.x1)/2-cpX,(b.z0+b.z1)/2-cpZ)<490 &&
+    bh[b.i]>=75 && bh[b.i]<=240 && Math.abs(signedArea(b.p))>450));
+
+
   return function draw(dt){
     time+=dt;
     const W=canvas.width,H=canvas.height,C=W/2;
@@ -259,7 +357,7 @@ function makeSoftwareView() {
     if(trial && course[checkpoint])enqueue('checkpoint',...course[checkpoint],5);
     // Project clipped wall edges. Window rows are interpolated in perspective,
     // so close facades retain depth as the rider turns around a corner.
-    function wall(a,b,h,colour,windows,art=null) {
+    function wall(a,b,h,colour,windows,art=null,arcade=null,seed=0) {
       let [u,d]=inView(...a), [v,e]=inView(...b);
       if(Math.max(d,e)<.4 || Math.min(d,e)>450)return;
       let from=0,to=1;
@@ -267,19 +365,22 @@ function makeSoftwareView() {
       if(e<.4){to=(d-.4)/(d-e);v=u+(v-u)*to;e=.4;}
       const l=C+u*F/d,r=C+v*F/e;
       if(Math.max(l,r)<0||Math.min(l,r)>W||Math.abs(l-r)<.4)return;
-      queue.push({type:'wall',d:(d+e)/2,info:{l,r,k:F/d,j:F/e,h,colour,windows,art,from,to}});
+      queue.push({type:'wall',d:(d+e)/2,info:{l,r,k:F/d,j:F/e,h,colour,windows,art,from,to,arcade,seed}});
     }
     for(const b of walls){
-      const pts=b.p, i=b.i;
+      const pts=b.p, i=b.i, cp=arcadeBlocks.has(b);
       const height=i===undefined?13:Math.max(2.5,bh[i]/10);
       for(let n=0;n<pts.length;n++){
         const a=pts[n],p=pts[(n+1)%pts.length];
         const ux=p[0]-a[0],uz=p[1]-a[1];
         const len=Math.hypot(ux,uz);
         if(len<.3 || (cz-a[1])*ux-(cx-a[0])*uz<=0)continue;
-        const shade=.81+.26*(uz*.23-ux*.97)/len;
-        const warm=i===undefined?[222,207,188]:[bcol[3*i],bcol[3*i+1],bcol[3*i+2]];
-        wall(a,p,height,'rgb('+warm.map(c=>Math.round((c*.57+108)*shade)).join(',')+')',Math.min(42,Math.floor(len/3.3)));
+        const light=(ux*.97-uz*.23)/len;
+        const shade=.74+.29*Math.max(0,light);
+        const warm=cp?[244,237,217]:[bcol[3*i],bcol[3*i+1],bcol[3*i+2]];
+        const colour='rgb('+warm.map(c=>Math.round((cp?c:c*.57+108)*shade)).join(',')+')';
+        const bays=Math.min(42,cp?Math.round(len/3.6):Math.floor(len/3.3));
+        wall(a,p,height,colour,bays,null,cp&&bays?arcades[light<0?1:0]:null,n*3);
       }
     }
     // Connect the front and rear spandrels with a shaded barrel vault.
@@ -304,7 +405,7 @@ function makeSoftwareView() {
           offset===15?(s>0?'#e2aa72':'#b87e4f'):'#835335',0);
       }
     }
-    function drawWall({l,r,k,j,h,colour,windows,art,from,to}){
+    function drawWall({l,r,k,j,h,colour,windows,art,from,to,arcade,seed},depth){
       if(art) {
         const steps=Math.abs(k-j)<.02 ? 1:60;
         for(let i=0;i<steps;i++){
@@ -316,6 +417,25 @@ function makeSoftwareView() {
           if(Math.max(left,right)<0||Math.min(left,right)>W)continue;
           g.drawImage(art,sx,0,art.width*(to-from)/steps,art.height,Math.min(left,right),horizon+(eye-h)*size,
             Math.abs(right-left)+.48,h*size);
+        }
+        return;
+      }
+      // Subdivide only when perspective changes visibly across a bay.
+      // Clipping does not rescale the original spacing of the columns.
+      const project=t=>t*k/((1-t)*j+t*k);
+      if(arcade && depth<185 && Math.abs(l-r)>7){
+        const pieces=Math.min(16,Math.max(1,Math.ceil(Math.abs(k-j)*h/(windows*2))));
+        const count=windows*pieces;
+        for(let i=Math.floor(from*count);i<Math.ceil(to*count);i++){
+          const a=Math.max(from,i/count),b=Math.min(to,(i+1)/count);
+          const left=l+(r-l)*project((a-from)/(to-from));
+          const right=l+(r-l)*project((b-from)/(to-from));
+          if(Math.max(left,right)<0||Math.min(left,right)>W)continue;
+          const scale=k+(j-k)*project(((a+b)/2-from)/(to-from));
+          const bay=Math.floor(i/pieces), image=arcade[(bay+seed)%arcade.length];
+          const sx=image.width*(a*windows-bay);
+          g.drawImage(image,sx,0,(b-a)*windows*image.width,image.height,
+            Math.min(left,right),horizon+(eye-h)*scale,Math.abs(right-left)+.7,h*scale);
         }
         return;
       }
@@ -334,15 +454,35 @@ function makeSoftwareView() {
         patch(0,1,3,3.35,'#eee0b74f');
         patch(0,1,13.4,13.66,'#46231258');
       }
-      if(windows && Math.abs(l-r)>4) {
+      if(windows && Math.abs(l-r)>4 && depth<320) {
+        const detail=depth<95 && Math.abs(l-r)>35;
+        if(detail){
+          patch(0,1,h-.57,h-.29,'#54382e70');
+          patch(0,1,.1,.23,'#edd6a6');
+        }
         const n=Math.min(windows,Math.ceil(Math.abs(l-r)/3)), levels=Math.min(18,Math.floor(h/3.2));
         for(let col=0;col<n;col++){
           const t=(col+.21)/n,v=(col+.8)/n;
-          const a=t*k/((1-t)*j+t*k),b=v*k/((1-v)*j+v*k);
+          if(t>=to || v<=from)continue;
+          const a=project(Math.max(0,(t-from)/(to-from))),b=project(Math.min(1,(v-from)/(to-from)));
+          if(Math.max(l+(r-l)*a,l+(r-l)*b)<0 || Math.min(l+(r-l)*a,l+(r-l)*b)>W)continue;
           for(let m=0;m<levels;m++){
             const base=.84+3.2*m;
-            patch(a,b,base,base+1.89,(col+m)%3===1?'#4c5353':'#32424c');
-            if(Math.abs(l-r)>65)patch(a,b,base+1.25,base+1.62,'#d6f3fe50');
+            if((base-eye)*Math.min(k,j)>horizon)break;
+            patch(a,b,base,base+1.89,depth>160?'#706e63':(col+m)%3===1?'#4c5353':'#32424c');
+            if(!detail)continue;
+            patch(a,b,base+1.25,base+1.62,'#d6f3fe50');
+            patch(a,b,base-.13,base,'#f5e0ba');
+            patch(a,b,base+1.68,base+1.99,'#241e227d');
+            patch(a,b,base+1.99,base+2.11,'#ffedc9');
+            if(Math.abs(l-r)*(b-a)>12){
+              patch(a+(b-a)*.47,a+(b-a)*.533,base,base+1.82,'#d1bb9a');
+              if(m===0 && h>8){
+                const canopy=col%3===0?'#884637':col%3===1?'#376056':'#a77939';
+                patch(a,b,base+1.39,base+1.91,canopy);
+                patch(a,b,base+1.39,base+1.47,'#e5bb83');
+              }
+            }
           }
         }
       }
@@ -370,7 +510,7 @@ function makeSoftwareView() {
       }
       if(type==='wall'){
         if(info.art)g.globalAlpha=1;
-        drawWall(info);continue;
+        drawWall(info,d);continue;
       }
       if(type==='tree'){
         if(d<distance)g.globalAlpha*=Math.max(.1,(d-1)/distance);
@@ -405,8 +545,17 @@ function makeSoftwareView() {
         rect(-.2,-.4,.4,.4,terra);rect(-.29,-.46,.58,.11,'#d76733');
         circle(0,-.55,.27,'#507632');
         for(let i=0;i<6;i++)circle(Math.sin(i*5)*.2,-.65+.1*Math.cos(i*5),.072,i%2?'#f7b322':'#f6641c');
-      } else if(type==='flag'){
-        rect(-.063,-8.72,.126,8.72,'#765536');rect(.015,-8.72,.035,8.72,'#ffda91');
+      } else if(type==='flag'||type==='nationalFlag'){
+        if(type==='nationalFlag'){
+          // 63 m tapered mast with an 18 by 12 m tricolour.
+          rect(-2.3,-1,4.6,1,'#756755');
+          g.fillStyle='#788080';g.beginPath();g.moveTo(-.57,0);g.lineTo(-.19,-63);
+          g.lineTo(.19,-63);g.lineTo(.57,0);g.fill();
+          rect(.024,-63,.15,63,'#eee9d9');
+          g.translate(0,-63+8.72*6);g.scale(6,6);
+        }else{
+          rect(-.063,-8.72,.126,8.72,'#765536');rect(.015,-8.72,.035,8.72,'#ffda91');
+        }
         circle(0,-8.72,.101,'#dda845');
         const wave=u=>-8.58+.18*u*Math.sin(time*3.8-u*6.28)+u*.16;
         for(let j=0;j<3;j++){

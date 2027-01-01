@@ -212,17 +212,28 @@ def facade(mb, ext, h, i, arcade):
     return count
 
 
-def roofs(mb, rs, h, i, center):
+def shared_roof_meshes(d):
+    """Bring the terrain build's eaves and slopes back into Z-up coordinates."""
+    meta = d['details']
+    def field(name, dtype):
+        return np.frombuffer(base64.b64decode(meta[name], validate=True), dtype=dtype)
+    xyz = field('roofXYZ', '<f4')
+    end = field('roofEnd', '<u4')
+    ids = field('roofIds', '<u2')
+    assert end[0] == 0 and end[-1] == len(xyz) and len(end) == len(ids)+1
+    assert np.isfinite(xyz).all() and (end % 9 == 0).all()
+    return {int(i): xyz[a:b].reshape(-1, 3, 3)
+            for i, a, b in zip(ids, end[:-1], end[1:], strict=True)}
+
+
+def roofs(mb, rs, h, center, triangles):
     ext = rs[0]
-    if len(rs) == 1 and h < 13 and seeded(i) < .36 and point_in_rings(*center, rs):
-        # Only fan an upward pitched roof on a star-shaped footprint.
-        if all(ring_area([ext[j-1], p, center]) > 0 for j,p in enumerate(ext)):
-            top = mb.vert(*center, h+min(3.2, math.sqrt(ring_area(ext))*.15), None)
-            rim = [mb.vert(*p, h, None) for p in ext]
-            for j, p in enumerate(rim):
-                mb.face((rim[j-1], p, top), 7)
-            return 1
     mb.cap(rs, h, 5, None)
+    if triangles is not None:
+        for tri in triangles:
+            mb.face([mb.vert(float(x), -float(z), h+float(rise), None)
+                     for x, rise, z in tri], 7)
+        return 1
     inset = offset_ring(ext, .23)
     mb.wall(ext, h, h+.72, 8, None)
     mb.band(ext, inset, h+.72, h+.72, 8, None)
@@ -269,6 +280,8 @@ def buildings(d, report, stone):
         if i not in special:
             tiles[(x-128, y-128)].append(i)
     cp = next(row[2:] for row in d['landmarks'] if row[0] == 'connaught_place')
+    roof_meshes = shared_roof_meshes(d)
+    flags = np.frombuffer(base64.b64decode(d['details']['flags'], validate=True), dtype='u1')
     details = windows = pitched = 0
     for tile, ids in tiles.items():
         mb = MeshBuilder()
@@ -279,26 +292,24 @@ def buildings(d, report, stone):
             slot = 8 if arcade else (i*13+int(d['bcol'][i*3]))%5
             for p in rs:
                 mb.wall(p, -.12, h, slot, None)
-            if common.in_detail_zone(x, y):
+            if flags[i] & 2:
                 details += 1
                 windows += facade(mb, rs[0], h, i, arcade)
-                pitched += roofs(mb, rs, h, i, (x,y))
+                pitched += roofs(mb, rs, h, (x,y), roof_meshes.get(i))
             else:
                 mb.cap(rs, h, slot, None)
         ob = mesh(mb, 'Block %02d / %02d' % tile, mats, '03 Buildings · 500 m tiles')
         ob['Buildings'] = len(ids)
+    assert pitched == report['pitched_roofs']
+    bpy.context.scene['Pitched roofs'] = pitched
     print(f'{len(by_id):,} buildings, {details:,} detailed plus {len(special)} monuments, '
           f'{windows:,} window panes, {pitched} pitched roofs', flush=True)
 
 
 
 def tricolour(d):
-    # Use the centre of Central Park, not the OSM label on the commercial ring.
-    cp = next(row[2:] for row in d["landmarks"] if row[0] == "connaught_place")
-    rings = [d['pxy'][a:b] for a,b in zip(d['pend'],d['pend'][1:])]
-    park = min((r for r in rings if 155 < np.ptp(r[:,0]) < 275),
-               key=lambda r: np.linalg.norm(r.mean(axis=0)-cp))
-    x, y = (park.max(axis=0)+park.min(axis=0))/2
+    # OSM node 3686760511, 63 m flagstaff in Central Park.
+    x, y = common.to_xy(28.6320822, 77.2194015)
     mats = [material("Saffron",(.98,.28,.042)), material("White",(.95,.95,.91)),
             material("India green",(.011,.28,.046)),material("Navy",(.005,.012,.112)),
             material("Flagstaff",(.78,.79,.79),.29,metal=.52)]
@@ -307,8 +318,9 @@ def tricolour(d):
     mb.cylinder(x,y,.9,.57,62,4,None,n=20,r_top=.19)
 
     def cloth(u, v, bias=0):
+        u, v = 1.524*u, 1.524*v
         return (x+u, y+.093*u*math.sin(.54*u+.12*v)+bias,
-                56.6+v-u*.06+.03*u*math.sin(.72*u+.29*v))
+                53.7+v-u*.06+.03*u*math.sin(.72*u+.29*v))
 
     for i in range(72):
         for j in range(12):

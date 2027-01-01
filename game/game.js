@@ -93,20 +93,8 @@ const sky = new T.Mesh(new T.SphereGeometry(1450,48,28), new T.ShaderMaterial({
 sky.rotation.y = -az + .6;
 scene.add(sky);
 
-// a bay-and-a-floor window texture, multiplied by each building's colour
-function windowTexture() {
-  const c = document.createElement('canvas'); c.width = c.height = 128;
-  const g = c.getContext('2d');
-  g.fillStyle = '#ffffff'; g.fillRect(0, 0, 128, 128);
-  g.fillStyle = '#e9e4da'; g.fillRect(30, 28, 68, 78);            // frame
-  g.fillStyle = '#2d3a45'; g.fillRect(36, 34, 56, 66);            // glass
-  g.fillStyle = 'rgba(255,255,255,0.28)'; g.fillRect(36, 34, 22, 66);
-  g.fillStyle = '#cfc8bb'; g.fillRect(28, 106, 72, 6);            // sill
-  g.fillStyle = 'rgba(0,0,0,0.10)'; g.fillRect(0, 124, 128, 4);   // floor line
-  const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace;
-  t.anisotropy = renderer?.capabilities.getMaxAnisotropy() || 1; return t;
-}
-const wallMat = new T.MeshStandardMaterial({ map: windowTexture(), vertexColors: true, roughness: 0.85, metalness: 0.0 });
+const architecture=mappedArchitecture(D.details);
+const facadeMats=softwareMode?[]:[0,1,2].map(facadeMaterial);
 const roofMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
 const asphaltTex = texture('art/asphalt.webp',5.8);
 const roadMat = new T.MeshStandardMaterial({map:asphaltTex,vertexColors:true,roughness:.84});
@@ -120,17 +108,20 @@ ground.rotation.x = -Math.PI / 2; ground.position.y = -0.12; ground.receiveShado
 scene.add(ground);
 
 // ---------------------------------------------------------------- geometry builders
-function tileMesh(pos, nrm, col, uv, wallIdx, roofIdx) {
+function tileMesh(pos, nrm, col, uv, wallIdx, roofIdx, glassIdx, brickIdx) {
   const g = new T.BufferGeometry();
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new T.Float32BufferAttribute(nrm, 3));
   g.setAttribute('color', new T.Float32BufferAttribute(col, 3));
   g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
-  const idx = wallIdx.concat(roofIdx);
+  const idx = wallIdx.concat(roofIdx,glassIdx,brickIdx);
   g.setIndex(idx);
   if (wallIdx.length) g.addGroup(0, wallIdx.length, 0);
   if (roofIdx.length) g.addGroup(wallIdx.length, roofIdx.length, 1);
-  const m = new T.Mesh(g, [wallMat, roofMat]);
+  const offset=wallIdx.length+roofIdx.length;
+  if(glassIdx.length)g.addGroup(offset,glassIdx.length,2);
+  if(brickIdx.length)g.addGroup(offset+glassIdx.length,brickIdx.length,3);
+  const m = new T.Mesh(g, [facadeMats[0],roofMat,facadeMats[1],facadeMats[2]]);
   m.castShadow = m.receiveShadow = true;
   return m;
 }
@@ -206,9 +197,12 @@ function building(i) {
   const h = Math.max(2.5, bh[i] * 0.1), cr = bcol[3 * i] / 255, cg = bcol[3 * i + 1] / 255, cb = bcol[3 * i + 2] / 255;
   const key = btx[i] + ',' + bty[i];
   let t = tiles.get(key);
-  if (!t) { t = { pos: [], nrm: [], col: [], uv: [], wall: [], roof: [] }; tiles.set(key, t); }
+  if (!t) { t = { pos: [], nrm: [], col: [], uv: [], wall: [], roof: [], glass: [], brick: [] }; tiles.set(key, t); }
   const roof = [Math.min(1, cr * 0.72 + 0.26), Math.min(1, cg * 0.72 + 0.24), Math.min(1, cb * 0.72 + 0.22)];
   const rings = ringsOf.get(i) || [];
+  const style=architecture?(architecture.flags[i]>>2)&3:0;
+  const face=style===2?t.brick:style===1?t.glass:t.wall;
+  const lowWindow=['fort_walls','roof','bridge','ruins','shed','wall','construction','garages','garage'].includes(architecture?.featureType(i));
   let outer = null;
   for (const r of rings) {
     const p = ringPoints(bxy, bend, r);
@@ -223,15 +217,20 @@ function building(i) {
       t.pos.push(a[0], 0, a[1], b[0], 0, b[1], b[0], h, b[1], a[0], h, a[1]);
       for (let q = 0; q < 4; q++) t.nrm.push(nx, 0, nz);
       t.col.push(cr * 0.78, cg * 0.78, cb * 0.78, cr * 0.78, cg * 0.78, cb * 0.78, cr, cg, cb, cr, cg, cb);
-      t.uv.push(0, 0, len / 3.0, 0, len / 3.0, h / 3.2, 0, h / 3.2);
+      // End at an integer number of bays to avoid cutting a window at the corner.
+      const u=(i%4)*.25, v=(i%3)*.25;
+      const du=Math.max(1,Math.round(len/3.1))*.25,dv=Math.max(1,Math.round(h/3.25))*.25;
+      const surface=lowWindow||len<1.8?t.roof:face;
+      t.uv.push(u,v,u+du,v,u+du,v+dv,u,v+dv);
       // wind so the face agrees with the outward normal
       const gx = -dz * h, gz = dx * h;      // (b0 - a0) x (a1 - a0)
-      if (gx * nx + gz * nz > 0) t.wall.push(base, base + 1, base + 2, base, base + 2, base + 3); else t.wall.push(base, base + 2, base + 1, base, base + 3, base + 2);
+      if (gx * nx + gz * nz > 0) surface.push(base, base + 1, base + 2, base, base + 2, base + 3); else surface.push(base, base + 2, base + 1, base, base + 3, base + 2);
     }
   }
   if (outer) {
     const contour = outer.map((p) => new T.Vector2(p[0], p[1]));
     const holeContours = rings.filter((r) => bhole[r] === 1).map((r) => ringPoints(bxy, bend, r)).filter((q) => q.length >= 3).map((q) => q.map((v) => new T.Vector2(v[0], v[1])));
+    architecture?.rooftop(i,t,h,outer,holeContours.map(r=>r.map(p=>[p.x,p.y])));
     const tris = T.ShapeUtils.triangulateShape(contour, holeContours);
     const capPts = outer.concat(...holeContours.map((hc) => hc.map((v) => [v.x, v.y])));   // triangulation indices cover contour and holes
     const base = t.pos.length / 3;
@@ -263,12 +262,38 @@ function insideAny(list, x, z) {
   }
   return false;
 }
+// Roads and rivers overlap on the flat ride plane. Allow only elevated
+// road corridors to interrupt a water collision, using actual half-widths.
+const bridgeGrid=new Map();
+function indexBridge(pts,w){
+  const r=w*.5;
+  for(let i=1;i<pts.length;i++){
+    const [x,z]=pts[i-1], [u,v]=pts[i];
+    const seg={x,z,dx:u-x,dz:v-z,rr:r*r,dd:(u-x)**2+(v-z)**2};
+    if(!seg.dd)continue;
+    for(let a=Math.floor((Math.min(x,u)-r)/CELL);a<=Math.floor((Math.max(x,u)+r)/CELL);a++){
+      for(let b=Math.floor((Math.min(z,v)-r)/CELL);b<=Math.floor((Math.max(z,v)+r)/CELL);b++){
+        const k=gridKey(a,b);
+        if(!bridgeGrid.has(k))bridgeGrid.set(k,[]);
+        bridgeGrid.get(k).push(seg);
+      }
+    }
+  }
+}
+function onBridge(x,z){
+  const list=bridgeGrid.get(gridKey(Math.floor(x/CELL),Math.floor(z/CELL)));
+  return !!list?.some(seg=>{
+    const dx=x-seg.x,dz=z-seg.z;
+    const t=T.MathUtils.clamp((dx*seg.dx+dz*seg.dz)/seg.dd,0,1);
+    return (dx-t*seg.dx)**2+(dz-t*seg.dz)**2<=seg.rr;
+  });
+}
 function blocked(x, z) {
   const list = grid.get(gridKey(Math.floor(x / CELL), Math.floor(z / CELL))) || [];
   const [gx,gz]=lm.india_gate;
   const dx=x-gx,dz=z-gz;
   const pier=Math.abs(dx*ax+dz*azm)<6.9 && Math.abs(dz*ax-dx*azm)>4.3 && Math.abs(dz*ax-dx*azm)<17;
-  return pier || Math.abs(x)>6150 || Math.abs(z)>6150 || insideAny(list,x,z) || insideAny(waterPolys,x,z);
+  return pier || Math.abs(x)>6150 || Math.abs(z)>6150 || insideAny(list,x,z) || (insideAny(waterPolys,x,z)&&!onBridge(x,z));
 }
 const waterPolys = [];
 
@@ -378,13 +403,14 @@ function buildStep(){
   $('loading').textContent='Loading Central Delhi · '+Math.floor(done/D.nb*90)+'%';
   if(done<D.nb){ requestAnimationFrame(buildStep);return; }
   for (const t of tiles.values()) {
-    const mesh=tileMesh(t.pos,t.nrm,t.col,t.uv,t.wall,t.roof);
+    const mesh=tileMesh(t.pos,t.nrm,t.col,t.uv,t.wall,t.roof,t.glass,t.brick);
     mesh.geometry.computeBoundingSphere(); buildings.push(mesh); scene.add(mesh);
   }
   tiles.clear();
   for (let r=0;r<rend.length-1;r++) {
     const pts=ringPoints(rxy,rend,r,false), w=rw[r]/10;
     if(pts.length<2)continue;
+    if(architecture?.bridges.has(r))indexBridge(pts,w);
     roads.push({pts,w,c:w<3?[2.2,1.95,1.4]:[.92,.94,1]});
     if(w>=12 && rcls[r]<=3) stripes.push({pts,w:.13,c:[.87,.76,.52]});
   }
@@ -405,6 +431,7 @@ function buildStep(){
     materialize(ribbon(marks,.055),stripeMat);
     materialize(fillGeometry(parks,-.022,0xfff3bb,.1),flatMat);
     materialize(fillGeometry(waterPolys,.002,0xffffff,0),waterMat);
+    architecture?.install();
     addForest();
     updateStreets=createStreets();
   }
@@ -461,7 +488,7 @@ function drawMap(target,radius,whole=false){
     if (!whole&&Math.hypot(tx-w/2,ty-h/2)>w*.42)continue;
     g.fillStyle='#ffad60';g.beginPath();g.arc(tx,ty,whole?6:5,0,Math.PI*2);g.fill();
     const label=key==='birla_mandir'?'Birla Mandir':n;
-    const offset=key==='jama_masjid'||key==='rashtrapati_bhavan'?1.55:-.8;
+    const offset=key==='jama_masjid'||key==='birla_mandir'||key==='rashtrapati_bhavan'?1.55:-.8;
     g.strokeText(label,tx,ty+offset*f);g.fillStyle='white';g.fillText(label,tx,ty+offset*f);
   }
   g.save();g.translate(w/2+(state.pos.x-x)*scale,h/2+(state.pos.z-z)*scale);
@@ -504,7 +531,7 @@ function help(){
   <div class="row"><span>Fly / land in free ride</span><b>R / F</b></div>
   <div class="row"><span>Fly up / down</span><b>Space / Shift</b></div>`}
   <div class="row"><span>Reset / pause</span><b>X / Escape</b></div>
-  <p>On touchscreens, hold the steering and pedal buttons together. Tap the map to jump to a landmark in free ride.</p>`,playing?[['Back to pause',pause]]:[]);
+  <p>On touchscreens, hold the steering and pedal buttons together. In Free Ride, open the map to pick a landmark or start on a street.</p>`,playing?[['Back to pause',pause]]:[]);
 }
 function credits(){
   dialog('Credits',`<p>Built in Blender and Three.js using the <a target="_blank" rel="noopener" href="https://gizmo-labs.com/guides/claude-code-blender-city/">Gizmo Labs city workflow</a>.</p>
@@ -516,11 +543,50 @@ function pause(){
   if(!playing)return;
   dialog('Paused','', [['Resume',()=>{}],[trial?'Restart trial':'Reset ride',()=>start(trial)],['Controls',help],['Main menu',menu]]);
 }
+function nearestStreet(x,z){
+  let best=100**2, destination;
+  for(const r of roads){
+    const p=r.pts;
+    for(let i=1;i<p.length;i++){
+      const a=p[i-1],b=p[i];
+      if(x<Math.min(a[0],b[0])-100||x>Math.max(a[0],b[0])+100||z<Math.min(a[1],b[1])-100||z>Math.max(a[1],b[1])+100)continue;
+      const dx=b[0]-a[0],dz=b[1]-a[1];
+      const t=T.MathUtils.clamp(((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz),0,1);
+      const u=a[0]+t*dx,v=a[1]+t*dz,d2=(u-x)**2+(v-z)**2;
+      if(d2<best&&!blocked(u,v)){best=d2;destination=[u,v,Math.atan2(-dz,dx)];}
+    }
+  }
+  return destination;
+}
 function cityMap(){
   dialog('City map','<canvas id="map" width="1050" height="1050"></canvas><div id="destinations"></div>',[],'map');
   drawMap($('map'),extent,true);
   if(trial)return;
-  for(const [name,x,z,angle] of [['India Gate',...vista(99),-theta],['Connaught Place',634,-1840,Math.PI/2],['Red Fort',2390,-4480,0],['Raisina Hill',-408,-36,Math.PI-theta]]){
+  const map=$('map');
+  map.style.cursor='crosshair';
+  map.title='Click to ride from the nearest mapped street';
+  const hint=document.createElement('p');
+  hint.id='mapHint';hint.textContent='Pick a landmark or tap a street to ride from there.';
+  $('content').appendChild(hint);
+  const at=e=>{
+    const rect=map.getBoundingClientRect();
+    return [((e.clientX-rect.left)/rect.width*2-1)*extent,((e.clientY-rect.top)/rect.height*2-1)*extent];
+  };
+  map.onpointermove=e=>{
+    const [x,z]=at(e);
+    const f=grid.get(gridKey(Math.floor(x/CELL),Math.floor(z/CELL)))?.find(f=>insideAny([f],x,z));
+    const type=f&&architecture?.featureType(f.i);
+    const source=f&&architecture?.flags[f.i]>>4;
+    const how=['unknown','mapped height','from floors','type or size estimate','local estimate','city estimate'][source];
+    hint.textContent=f&&architecture ? ((type==='yes'?'Building':type.replaceAll('_',' '))+' · '+(bh[f.i]/10).toFixed(1)+' m · '+how) : placeName(x,z)+' · Tap a street to start here';
+  };
+  map.onclick=e=>{
+    const [x,z]=at(e);
+    const target=nearestStreet(x,z);
+    if(!target){hint.textContent='No open road within 100 m. Try a nearby street.';return;}
+    closePanel();relocate(...target);
+  };
+  for(const [name,x,z,angle] of [['India Gate',...vista(99),-theta],['Connaught Place',596.5,-2232.5,1.63],['Central Park',675,-2294,-1.62],['Red Fort',2390,-4480,0],['Raisina Hill',-408,-36,Math.PI-theta]]){
     const b=document.createElement('button');b.textContent=name;
     b.onclick=()=>{closePanel();relocate(x,z,angle);};
     $('destinations').appendChild(b);

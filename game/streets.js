@@ -313,6 +313,166 @@ function createStreets() {
   fabric.translate(1.5,7.5,0);
   const cloth = new T.MeshStandardMaterial({map:tricolor,side:T.DoubleSide,roughness:.9});
   place(fabric,cloth,flags,'Tricolours');
+  // Connaught Place. The place label lies near the south edge of the park.
+  // Derive the centre of curvature from the mapped park, then put bays along
+  // actual footprint edges. Gaps between OSM buildings and radial roads stay open.
+  function connaughtPlace(){
+    if(!lm.connaught_place)return;
+    const [lx,lz]=lm.connaught_place;
+    const park=parks.find(p=>p.x0<lx && p.x1>lx && Math.abs(p.z1-lz)<12 &&
+      p.x1-p.x0>205 && p.x1-p.x0<260 && p.z1-p.z0>205 && p.z1-p.z0<260);
+    if(!park)return;
+    const cx=(park.x0+park.x1)/2, cz=(park.z0+park.z1)/2;
+    const district=new T.Group();
+    district.name='Connaught Place · Central Park';
+    district.position.set(cx,0,cz);
+    scene.add(district);
+    function add(geometry,material,name,count=0){
+      const mesh=count?new T.InstancedMesh(geometry,material,count):new T.Mesh(geometry,material);
+      mesh.name=name;
+      mesh.castShadow=mesh.receiveShadow=true;
+      district.add(mesh);
+      return mesh;
+    }
+
+    // Geofabrik Northern Zone, OSM node 3686760511, man_made=flagpole,
+    // 28.6320822 N / 77.2194015 E. The tagged height is 63 m. The banner
+    // uses the original 90 by 60 ft proportions. Same local projection as common.py.
+    const flagX=635.8411, flagZ=-2048.3711;
+    if(!pointInRing(park.p,flagX,flagZ)||park.holes.some(p=>pointInRing(p,flagX,flagZ)))return;
+    const plinth=new Batch();
+    plinth.cyl(0xb87a51,0,.22,0,4.1,4.45,.44,32);
+    plinth.cyl(0xf5d6ab,0,.52,0,3.74,3.95,.22,32);
+    plinth.cyl(0x856452,0,1.05,0,1.37,1.6,.92,16);
+    plinth.cyl(0xf0ebe3,0,31.9,0,.17,.54,62.2,18);
+    plinth.add(ball,brass,0,63,0,.28,.31,.28);
+    const staff=add(plinth.geo(),paint,'Central Park · National flagpole · OSM 3686760511');
+    staff.position.set(flagX-cx,0,flagZ-cz);
+    const panel=new T.PlaneGeometry(27.432,18.288,36,13);
+    const banner=add(panel,cloth,'Central Park · Indian national flag');
+    banner.position.copy(staff.position);
+    banner.rotation.y=-.22;
+    panel.boundingSphere=new T.Sphere(new T.Vector3(14,53,0),19);
+    const {position,uv}=panel.attributes;
+    position.setUsage(T.DynamicDrawUsage);
+    function flutter(t){
+      for(let i=0;i<position.count;i++){
+        const u=uv.getX(i),v=uv.getY(i),phase=9*u-2.9*t+.68*v;
+        const edge=Math.sqrt(u);
+        position.setXYZ(i,.16+u*26.57+.19*u*Math.sin(2*phase),
+          62.74+18.288*(v-1)+u*(.64*Math.cos(phase)-1.65),
+          edge*(1.81*Math.sin(phase)+.51*Math.sin(2.1*phase-.8*t)));
+      }
+      position.needsUpdate=true;
+      panel.computeVertexNormals();
+    }
+    flutter(0);
+
+    // The building export keeps the original wall behind this cladding.
+    // Every bay is a single shared geometry. X runs along the street, Z
+    // from the storefront towards the curb, Y up. Heights follow OSM.
+    const bay=new Batch();
+    const white=0xfffaf0, ivory=0xe3dac7, dark=0x374549, glass=0x466164;
+    const W=4.2,H=10.4;
+    bay.box(ivory,0,.08,1.31,W,.16,2.62);
+    bay.box(0xb39e85,0,.14,2.67,W,.12,.16);
+    bay.box(white,0,H/2,.12,W,H,.23);
+    bay.box(0x684e41,0,.42,.3,W,.55,.21);
+    // Recessed glazing, transom and a projecting fascia at shop level.
+    bay.box(dark,0,1.99,.28,3.83,3.54,.12);
+    for(const s of signs) {
+      bay.box(glass,s*.924,1.93,.37,1.75,3.21,.085);
+      bay.box(0xacc0b8,s*.924,3.02,.43,1.75,.11,.05);
+      bay.box(brass,s*.17,1.56,.46,.052,.61,.09);
+    }
+    bay.box(0x173e3c,0,4,.34,W,.77,.34);
+    bay.box(0xbf9147,0,4.34,.55,W,.056,.14);
+    bay.box(ivory,0,4.75,1.48,W,.29,2.96);
+    bay.box(white,0,5,1.5,W,.27,3);
+    bay.box(ivory,0,5.27,2.58,W,.34,.54);
+    bay.box(white,0,5.49,2.58,W,.14,.63);
+    // Paired vertical mullions and a high parapet. A narrow rail catches
+    // sunlight in front of the recessed upper-storey windows.
+    bay.box(ivory,0,7.35,.33,2.77,3.45,.36);
+    bay.box(dark,0,7.35,.56,2.45,3.21,.16);
+    for(const s of signs) {
+      bay.box(glass,s*.55,7.35,.67,.962,2.9,.08);
+      bay.box(white,s*.55,7.81,.74,1.2,.093,.11);
+    }
+    bay.box(white,0,7.32,.74,.1,3.03,.1);
+    bay.box(white,0,5.76,.67,2.9,.21,.51);
+    for(let i=0;i<11;i++)bay.box(0x253635,(i-5)*.375,5.87,2.54,.048,.68,.048);
+    bay.box(0x243530,0,6.23,2.54,W,.079,.089);
+    for(const [y,h,d,col] of [[9.23,.21,2.52,ivory],[9.43,.24,2.85,white],[9.86,.68,2.43,ivory],[10.3,.2,2.7,white]]){
+      bay.box(col,0,y,d/2,W,h,d);
+    }
+    for(const [y,r1,r2,h,c] of [[.47,.4,.43,.61,white],[.86,.327,.36,.17,ivory],
+        [2.59,.239,.297,3.34,white],[4.27,.31,.27,.22,ivory],[4.43,.387,.335,.15,white]]){
+      bay.cyl(c,-1.89,y,2.36,r1,r2,h,12);
+    }
+    bay.box(white,-1.89,4.56,2.36,.89,.15,.89);
+    bay.box(white,-1.89,7.36,2.23,.37,4.3,.4);
+
+    // Measure frontage clearance against all nearby mapped road segments,
+    // including footpaths, before allowing an outward projection.
+    const segments=[];
+    for(const {pts,w} of roads)for(let i=1;i<pts.length;i++){
+      const [x,z]=pts[i-1], [u,v]=pts[i];
+      if(Math.min(x,u)>cx+350||Math.max(x,u)<cx-350||Math.min(z,v)>cz+350||Math.max(z,v)<cz-350)continue;
+      const dx=u-x,dz=v-z;
+      segments.push({x,z,dx,dz,l:dx*dx+dz*dz||1,r:w/2});
+    }
+    const bays=[];
+    for(const building of footprints){
+      if(building.x0>cx+320||building.x1<cx-320||building.z0>cz+320||building.z1<cz-320)continue;
+      const height=bh[building.i]/10;
+      if(height<8||height>17||Math.max(building.x1-building.x0,building.z1-building.z0)<32)continue;
+      const p=building.p;
+      for(let i=0;i<p.length;i++) {
+        const [a,b]=p[i],[x,z]=p[(i+1)%p.length];
+        const len=Math.hypot(x-a,z-b);
+        if(len<3)continue;
+        const ux=(x-a)/len,uz=(z-b)/len;
+        const mx=(x+a)/2-cx,mz=(z+b)/2-cz;
+        const radius=Math.hypot(mx,mz);
+        if(radius<158||radius>316||Math.abs(ux*mx+uz*mz)>.24*radius)continue;
+        const count=Math.max(1,Math.round(len/W)),span=len/count;
+        for(let j=0;j<count;j++){
+          const X=a+ux*(j+.5)*span,Z=b+uz*(j+.5)*span;
+          if(blocked(X-uz*1.5,Z+ux*1.5))continue;
+          let depth=3;
+          for(const seg of segments){
+            const dx=X-seg.x,dz=Z-seg.z;
+            const t=Math.max(0,Math.min(1,(dx*seg.dx+dz*seg.dz)/seg.l));
+            const ds=(dx-t*seg.dx)**2+(dz-t*seg.dz)**2;
+            if(ds>(seg.r+6)**2)continue;
+            const dist=Math.sqrt(ds)-seg.r-.15;
+            // Bound the whole overhang, including the end corners.
+            const clear=dist*dist-(span*.5+.25)**2;
+            if(dist<=0||clear<=0){depth=0;break;}
+            depth=Math.min(depth,Math.sqrt(clear));
+          }
+          if(depth<1.5)continue;
+          const tr=new T.Object3D();
+          tr.position.set(X-cx,0,Z-cz);
+          tr.rotation.y=-Math.atan2(uz,ux);
+          tr.scale.set(span/W,height/H,depth/3);
+          tr.updateMatrix();bays.push(tr.matrix);
+        }
+      }
+    }
+    if(bays.length){
+      const arcade=add(bay.geo(),paint,'Connaught Place · curved colonnades',bays.length);
+      bays.forEach((matrix,i)=>arcade.setMatrixAt(i,matrix));
+      arcade.computeBoundingSphere();
+    }
+    return (x,z,t)=>{
+      const r2=(x-cx)**2+(z-cz)**2;
+      district.visible=r2<1400**2;
+      if(district.visible)flutter(t);
+    };
+  }
+  const updateCentralPark=connaughtPlace();
   // Ambient traffic follows the exported arterial polylines. A single instanced
   // mesh carries the three-wheeler chassis, tyres, cabin, driver and roof.
   const auto = new Batch(), green = 0x158550, yellow = 0xffb713;
@@ -368,6 +528,7 @@ function createStreets() {
   return function updateStreets(dt,player) {
     t+=dt;
     const {x,z} = player.pos;
+    updateCentralPark?.(x,z,t);
     if(t<=dt || (Math.abs(x-gx)<550 && Math.abs(z-gz)<400)) {
       const {position,uv}=fabric.attributes;
       for(let i=0;i<position.count;i++) {

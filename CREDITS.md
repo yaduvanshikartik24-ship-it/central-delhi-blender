@@ -31,3 +31,7 @@ Guide Gizmo Labs, *Build any city in 3D with Claude Code and Blender* (https://g
 - Barlow Condensed by the Barlow Project Authors, [SIL OFL 1.1](game/art/Barlow-OFL.txt). The separate Cinzel license is [included here](licenses/Cinzel-OFL.txt).
 - Original game art includes a procedurally constructed rider, bicycle, streets, flags and vehicles. OpenAI image generation supplied the main menu illustration. It depicts the setting artistically.
 - The [original Rome guide and complete contributor list](https://gizmo-labs.com/guides/claude-code-blender-city/) credit Claude Code, Blender, Poly Haven contributors, ambientCG and Oliver Laric’s Three D Scans project among others. Its Rome-specific scans, textures and furnishings are reference material. Delhi uses the local landmark models and asset selections documented above.
+
+## Connaught Place
+
+The flag location and pole height come from [OpenStreetMap node 3686760511](https://www.openstreetmap.org/node/3686760511). Cloth proportions use the [Flag Foundation of India reference](https://d2lptvt2jijg6f.cloudfront.net/flagfoundation/custom/1602841928_independence_day.pdf). The animation, arcade shapes, shopfronts and street furniture were made for the game. Business signs are illustrative.

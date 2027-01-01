@@ -78,10 +78,11 @@ function simulation(webgl) {
   sandbox.window = sandbox;
   const ctx = vm.createContext(sandbox);
   vm.runInContext(read('data.js'),ctx,{filename:'game/data.js'});
-  const source = ['rider.js','streets.js','rider2d.js','software.js','game.js'].map(read).join('\n');
+  const source = ['architecture.js', 'rider.js','streets.js','rider2d.js','software.js','game.js'].map(read).join('\n');
   vm.runInContext('"use strict";\n'+source,ctx,{filename:'game-sources.js'});
   const game = vm.runInContext(`({
     scene, state, D, buildings, groves, roads, footprints, bike, gate, course, panel,
+    architecture,nearestStreet,bridgeGrid,onBridge,insideAny,waterPolys,
     drawFrame, advance, blocked, buildStep, get built(){return built},
     get trial(){return trial}, get checkpoint(){return checkpoint}, get elapsed(){return elapsed}
   })`,ctx);
@@ -126,13 +127,46 @@ function run(webgl) {
   console.log(webgl?'Three.js':'Software',g.D.nb,'buildings and',g.roads.length,'roads');
   $('free').onclick();
   const spawn = state.pos.clone();
+  key('Escape'); assert(g.panel.open,'Escape should pause the game');
+  $('close').onclick(); assert(!g.panel.open);
+  const a=g.architecture;
+  assert.equal(a.flags.length,g.D.nb);
+  assert.equal(a.roofIds.length,a.flags.filter(f=>f&1).length);
+  assert(a.roofIds.every(i=>i<g.D.nb && (a.flags[i]&1)));
+  assert(g.nearestStreet(596.5,-2232.5),'Inner Circle is missing');
+  let crossing=false;
+  for(const group of g.bridgeGrid.values()) {
+    for(const s of group){
+      const x=s.x+s.dx/2,z=s.z+s.dz/2;
+      if(g.insideAny(g.waterPolys,x,z) && !g.blocked(x,z)){
+        assert(g.onBridge(x,z)); crossing=true; break;
+      }
+    }
+    if(crossing)break;
+  }
+  assert(crossing,'No mapped water crossing was usable');
+  assert(g.waterPolys.some(({p})=>{
+    const x=p.reduce((sum,q)=>sum+q[0],0)/p.length, z=p.reduce((sum,q)=>sum+q[1],0)/p.length;
+    return g.insideAny(g.waterPolys,x,z)&&!g.onBridge(x,z)&&g.blocked(x,z);
+  }),'Unbridged open water must stop riders');
+  console.log(a.roofIds.length,'pitched roofs and',a.bridges.size,'elevated roads');
+  if(webgl){
+    const mast=g.scene.getObjectByName('Central Park · National flagpole · OSM 3686760511');
+    assert(mast,'Missing mapped flagpole');
+    const position=mast.getWorldPosition(new three.Vector3());
+    assert(Math.hypot(position.x-635.8411,position.z+2048.3711)<.1);
+    const bays=g.scene.getObjectByName('Connaught Place · curved colonnades');
+    assert(bays && bays.count>0,'Missing colonnades');
+    assert(g.scene.getObjectByName('Rooftop water tanks')?.count>0);
+    console.log('Verified',bays.count,'colonnade bays and flagpole location');
+  }
   key('KeyW');
   for(let i=0;i<90;i++) g.advance(1/90);
   key('KeyW',false);
   assert(state.pos.distanceTo(spawn)>1,'Free ride did not move');
   key('KeyX');
   assert(state.pos.distanceTo(spawn)<.01 && state.v===0,'Reset failed');
-  for(const name of ['India Gate','Connaught Place','Red Fort','Raisina Hill']){
+  for(const name of ['India Gate','Connaught Place','Central Park','Red Fort','Raisina Hill']){
     key('KeyM');
     assert(g.panel.open);
     const button = $('destinations').children.find(b=>b.textContent===name);
@@ -140,7 +174,7 @@ function run(webgl) {
     const before = state.pos.clone();
     button.onclick();
     assert(!g.panel.open && !g.blocked(state.pos.x,state.pos.z),name+' spawn is blocked');
-    if (name!=='India Gate') assert(state.pos.distanceTo(before)>100,name+' jump failed');
+    if (name!=='India Gate') assert(state.pos.distanceTo(before)>80,name+' jump failed');
     g.drawFrame(.016);
   }
   if(webgl) {

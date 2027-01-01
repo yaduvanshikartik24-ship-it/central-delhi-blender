@@ -40,7 +40,7 @@ def main():
     data = open(os.path.join(GAME, "data.js"), encoding="utf-8").read()
     three = expose(open(THREE, encoding="utf-8").read())
     game = "\n".join((Path(GAME) / src).read_text(encoding="utf-8")
-                       for src in ("rider.js", "streets.js", "rider2d.js", "software.js", "game.js"))
+                       for src in ("architecture.js", "rider.js", "streets.js", "rider2d.js", "software.js", "game.js"))
     html = (tpl.replace("<!--DATA-->", "<script>" + data + "</script>")
                .replace("<!--THREE-->", '<script type="module">' + three + "</script>")
                .replace("<!--GAME-->", '<script type="module">' + game + "</script>"))

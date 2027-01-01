@@ -38,7 +38,10 @@ def main():
     for dimension, expected in zip(bounds[:2], report['landmarks']['india_gate']['xy']):
         assert abs((min(dimension)+max(dimension))*.5-expected) < .15
     assert abs(max(bounds[2])-42.) < .1
-    assert 'Central Park · tricolour' in scene.objects
+    assert scene['Pitched roofs'] == report['pitched_roofs']
+    staff = scene.objects['Central Park · tricolour']
+    assert abs(staff.data.vertices[0].co.x-635.84)<2.4
+    assert abs(staff.data.vertices[0].co.y-2048.37)<2.4
     cameras = sorted(o.name for o in scene.objects if o.type == 'CAMERA')
     expected = {k for k, v in cfg['cameras'].items() if isinstance(v, dict)}
     assert expected | {'east_facade', 'central_park'} == set(cameras)

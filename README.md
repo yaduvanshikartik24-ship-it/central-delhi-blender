@@ -13,7 +13,7 @@ Start at India Gate and explore the city by bicycle. In **Time Trial**, ride the
 | Pedal, brake or reverse, steer | W/S and A/D or arrow keys |
 | Sprint | Shift |
 | Pan and zoom | Drag and scroll |
-| Map | M. In Free Ride, jump to India Gate, Connaught Place, Red Fort or Raisina Hill |
+| Map | M. Choose India Gate, Connaught Place, Central Park, Red Fort or Raisina Hill |
 | Reset and pause | X and Escape |
 | Switch among three 3D cameras | C |
 | Fly in Free Ride and land | R and F. Use Space and Shift to change altitude |
@@ -23,6 +23,14 @@ On a phone, hold the pedal and steering buttons together. The map and pause cont
 **Graphics.** WebGL 2 enables the articulated rider, moving traffic, textured architecture, dynamic shadows and free flight. If unavailable, a Canvas renderer draws the streets and cyclist in perspective using the same route, collision geometry and timing rules. It omits the extra cameras, traffic and flight. The menu is an illustration. The image above shows the Canvas view with the interface hidden.
 
 **Offline play.** Open a local copy of `game/index.html`. It contains Three.js, the map, textures, typeface and all game logic. No API keys or network requests are required for play. This browser edition uses simplified, level ground for cycling. The Blender model and game share map data, and each has its own geometry and lighting implementation.
+
+## Exploring the map
+
+In **Free Ride**, click or tap a point on the city map to start on the nearest passable street within 100 m. Hover over a building footprint to read its modelled height, class and the source of the estimate. The game checks the widths of 915 elevated ways when testing water crossings. A street drawn over water is rideable only where an elevated segment allows it.
+
+[![The Canvas software renderer at Connaught Place](renders/inner-circle.jpg)](https://yaduvanshikartik24-ship-it.github.io/central-delhi-blender/game/)
+
+The WebGL scene places 527 colonnade bays along eligible Connaught Place building edges, avoiding mapped paths. An animated tricolour stands at the [Central Park flagpole](https://www.openstreetmap.org/node/3686760511). The arcades, shopfronts, tanks and windows are procedural. The exporter carries 53 building classes, construction material choices, height sources and roof geometry to the game. The 186 pitched roofs come from the same processed footprint rings as the Blender terrain scene. Their slopes and ridge heights are modelled.
 
 ## Blender editions
 
