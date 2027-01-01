@@ -55,7 +55,7 @@ function createStreets() {
   // Merge ornaments by material. UVs are projected in metres so that stone
   // courses run continuously across the pilasters, attic and arch extrusions.
   class Batch {
-    constructor() { this.p = []; this.n = []; this.c = []; this.uv = []; this.idx = []; }
+    constructor() { this.p = []; this.n = []; this.c = []; this.uv = []; this.idx = []; this.ink = []; }
     add(g, color, x, y, z, sx=1, sy=1, sz=1, rx=0, ry=0, rz=0) {
       const at = this.p.length / 3;
       const p = g.attributes.position, n = g.attributes.normal;
@@ -67,7 +67,7 @@ function createStreets() {
         pos.fromBufferAttribute(p, i).multiply(scale).applyQuaternion(q);
         norm.fromBufferAttribute(n, i).divide(scale).normalize().applyQuaternion(q);
         const X = pos.x+x, Y = pos.y+y, Z = pos.z+z;
-        this.p.push(X,Y,Z);
+        this.p.push(X,Y,Z); this.ink.push(color);
         this.n.push(norm.x, norm.y, norm.z);
         const ao = norm.y < -.1 ? .7 : .91 + norm.y * .09;
         this.c.push(col.r * ao, col.g * ao, col.b * ao);
@@ -98,6 +98,91 @@ function createStreets() {
     mesh.castShadow = cast; mesh.receiveShadow = true;
     axis.add(mesh);
     return mesh;
+  }
+
+  // A second UV set carries the baked lighting. Geometry and draw counts
+  // stay the same as the daylight version, even for all 527 arcade bays.
+  const emitters=[], translucent=[];
+  function lightAtDusk(material,color,power,map=null) {
+    material.emissive.set(color);
+    material.emissiveMap=map;
+    material.emissiveIntensity=0;
+    emitters.push([material,power]);
+    return material;
+  }
+  const lampAtlas=texture(256,16,ctx=>{
+    ['#000','#ffdc9c','#ff3514','#fff7da'].forEach((color,i)=>{
+      ctx.fillStyle=color;ctx.fillRect(64*i,0,64,16);
+    });
+  });
+  lampAtlas.channel=1;
+  lampAtlas.generateMipmaps=false;
+  lampAtlas.minFilter=lampAtlas.magFilter=T.NearestFilter;
+  function withBulbs(batch,colors,power){
+    const geometry=batch.geo(), uv=new Float32Array(batch.ink.length*2);
+    for(let i=0;i<batch.ink.length;i++){
+      const slot=colors[batch.ink[i]]||0;
+      uv[2*i]=.125+slot*.25; uv[2*i+1]=.5;
+    }
+    geometry.setAttribute('uv1',new T.BufferAttribute(uv,2));
+    return [geometry,lightAtDusk(paint.clone(),0xffffff,power,lampAtlas)];
+  }
+  // Painted in local metres. Pale overlapping cones wash the piers, while
+  // cornices and the attic get separate, shallower bands of grazing light.
+  function floodlit(batch,width,height,beams,power){
+    const geo=batch.geo();
+    const {position,normal}=geo.attributes;
+    const uv=new Float32Array(position.count*2);
+    for(let i=0;i<position.count;i++){
+      const narrow=Math.abs(normal.getX(i))>.8;
+      uv[i*2]=.5+(narrow?position.getZ(i)*1.55:position.getX(i))/width;
+      uv[i*2+1]=Math.max(0,Math.min(1,position.getY(i)/height));
+    }
+    geo.setAttribute('uv1',new T.BufferAttribute(uv,2));
+    const lights=texture(512,512,g=>{
+      g.fillStyle='#4d2a12';g.fillRect(0,0,512,512);
+      g.translate(256,512);g.scale(512/width,-512/height);
+      g.globalCompositeOperation='lighter';
+      for(const [x,y,w,h,strength] of beams){
+        g.save();g.translate(x,y);g.scale(w,h);
+        const glow=g.createRadialGradient(0,0,0,0,0,1);
+        glow.addColorStop(0,'#ffdc90');glow.addColorStop(.36,'#ef994e');
+        glow.addColorStop(1,'#9d481100');
+        g.globalAlpha=strength;g.fillStyle=glow;g.fillRect(-1,-1,2,2);
+        g.restore();
+      }
+    });
+    lights.channel=1;
+    const material=lightAtDusk(masonry.clone(),0xfff8ea,power,lights);
+    // Modulate the lamp wash by the local stone colour and joints.
+    material.onBeforeCompile=shader=>{
+      shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',
+        '#include <emissivemap_fragment>\n totalEmissiveRadiance *= mix(vec3(.26),diffuseColor.rgb, .82);');
+    };
+    return [geo,material];
+  }
+  // A shared transparent falloff, facing the camera for the lamp glass,
+  // facing up on the path and beneath moving headlamps.
+  const falloff=texture(128,128,c=>{
+    const a=c.createRadialGradient(64,64,0,64,64,64);
+    for(const [v,alpha] of [[0,1],[.14,.71],[.38,.32],[.67,.097],[1,0]])
+      a.addColorStop(v,'rgba(255,255,255,'+alpha+')');
+    c.fillStyle=a;c.fillRect(0,0,128,128);
+  });
+  function glowMaterial(color,strength){
+    const mat=new T.MeshBasicMaterial({map:falloff,color,transparent:true,depthWrite:false,
+      blending:T.AdditiveBlending,toneMapped:false,fog:false});
+    mat.opacity=0;
+    translucent.push([mat,strength]);
+    return mat;
+  }
+  function updateLighting(){
+    const dusk=1-T.MathUtils.clamp(daylight,0,1);
+    for(const [mat,power] of emitters)mat.emissiveIntensity=power*dusk;
+    for(const [mat,power] of translucent){
+      mat.opacity=power*dusk;
+      mat.visible=dusk>.005;
+    }
   }
 
   // Open arches in both directions. The spandrels are solid extrusions, with
@@ -178,7 +263,27 @@ function createStreets() {
   gate.cyl(buff,0,40.38,0,3.8,3.96,.5,32);
   gate.cyl(warm,0,41.15,0,3.65,2.78,1.04,32);
   gate.cyl(lip,0,41.83,0,3.72,3.72,.34,32);
-  place(gate.geo(),masonry,[[0,0,0]],'India Gate');
+  // Recessed coffers follow the semicircular soffit. Each frame is made
+  // of four narrow stone mouldings instead of another full arch.
+  for(let k=0;k<11;k++){
+    const a=(k+.5)*pi/11;
+    for(const z of [-4.75,-1.6,1.6,4.75]){
+      for(const s of signs){
+        const edge=a+s*.103;
+        gate.add(cube,lip,5.01*Math.cos(edge),spring+5.01*Math.sin(edge),z,
+          .12,.095,2.18,0,0,edge);
+        gate.add(cube,lip,4.99*Math.cos(a),spring+4.99*Math.sin(a),z+s*1.06,
+          .13,1.11,.095,0,0,a);
+      }
+    }
+  }
+  const beams=[[0,26.5,13,4,.6],[0,36.7,13,7.6,.75],[0,40.8,6,2.8,.52]];
+  for(const s of signs) {
+    beams.push([s*11.5,4.5,4.9,16,.81],[s*6.65,6.1,2.86,16,.65],
+      [s*10.8,19.9,7.8,11,.63],[s*6.3,21,3.84,6.4,.61],
+      [s*10,30,9,5,.77],[s*9.2,35,4.6,4.5,.51]);
+  }
+  place(...floodlit(gate,34,42,beams,.75),[[0,0,0]],'India Gate');
   const plaque = texture(1024,256,c => {
     c.font = 'bold 153px Georgia, serif';
     c.textAlign = 'center'; c.textBaseline = 'middle';
@@ -203,7 +308,8 @@ function createStreets() {
     dome.cyl(red,0,18.5,0,.19,1.35,1.95,16);
     dome.cyl(umber,0,20.18,0,.035,.15,1.48,10);
     const pos = axis.worldToLocal(new T.Vector3(lm.canopy[0],0,lm.canopy[1]));
-    place(dome.geo(),masonry,[[pos.x,0,pos.z]],'Canopy');
+    place(...floodlit(dome,22,21,[[0,15,11,8,.96],[5,5,5,9,.89],[-5,5,5,9,.89]],.97),
+          [[pos.x,0,pos.z]],'Canopy');
   }
   // The OSM pedestrian ways stop short of the arch itself. Dress this section
   // in red sandstone, keeping the central passage open for the cycle route.
@@ -269,7 +375,34 @@ function createStreets() {
     const a = i*pi/3;
     lamp.cyl(iron,.22*Math.cos(a),4.5,.22*Math.sin(a),.018,.015,.55,5);
   }
-  place(lamp.geo(),paint,lamps,'Promenade lanterns');
+  place(...withBulbs(lamp,{[0xfff2ca]:1},3.1),lamps,'Promenade lanterns');
+  const haloMaterial=glowMaterial(0xffb55c,.65);
+  // Align a billboard with the viewing direction, with a small offset
+  // towards the camera so the lamp's opaque housing does not hide the glow.
+  const halos=place(new T.PlaneGeometry(3.8,3.8),haloMaterial,lamps,'Lantern halos',false);
+  const reflections=place(new T.PlaneGeometry(13,15).rotateX(-pi/2),glowMaterial(0xffac47,.42),
+    lamps.map(([x,y,z])=>[x*.82,.081,z]),'Pools of lamplight',false);
+  const haloTransform=new T.Object3D();
+  const relativeViewer=new T.Vector3(),toVista=axis.quaternion.clone().invert();
+  function updateLanterns(player){
+    if(!haloMaterial.visible)return;
+    relativeViewer.copy(player.pos).sub(axis.position).applyQuaternion(toVista);
+    const v=relativeViewer;
+    let count=0;
+    for(const [x,y,z] of lamps){
+      const d=Math.hypot(x-v.x,z-v.z,v.y);
+      if(d>440)continue;
+      const angle=Math.atan2(v.x-x,v.z-z);
+      haloTransform.position.set(x+.28*Math.sin(angle),4.51+y,z+.28*Math.cos(angle));
+      haloTransform.rotation.y=angle;
+      haloTransform.scale.setScalar(Math.min(1,(440-d)/95));
+      haloTransform.updateMatrix();halos.setMatrixAt(count++,haloTransform.matrix);
+    }
+    halos.count=count;halos.instanceMatrix.needsUpdate=true;
+    reflections.visible=count>0;
+  }
+  halos.frustumCulled=false;
+  halos.instanceMatrix.setUsage(T.DynamicDrawUsage);
   const seat = new Batch();
   for (let i=0;i<4;i++) {
     seat.box(0xa46539,0,.43,i*.13-.19,1.93,.06,.12);
@@ -291,6 +424,88 @@ function createStreets() {
       .28*Math.cos(a)*Math.sqrt(1-h*h),.58+.18*h,.28*Math.sin(a)*Math.sqrt(1-h*h));
   }
   place(planter.geo(),paint,pots,'Marigold pots');
+  // The flowerbeds sit beyond the pavement on the planted shoulders. Keep
+  // them clear of the OSM footways, radial routes and roundabout entrances.
+  // A low sandstone surround doubles as a seat at the end of each bed.
+  const bed=new Batch();
+  const cluster=new T.IcosahedronGeometry(1,0), bloom=new T.OctahedronGeometry(1);
+  bed.box(0x97563e,0,.115,0,1.47,.35,4.3);
+  bed.box(0xd3996a,0,.309,0,1.51,.089,4.35);
+  bed.box(0x4f3e26,0,.365,0,1.32,.04,3.91);
+  for(const side of signs){
+    bed.box(0xffc690,0,.395,side*2.05,1.51,.094,.26);
+    bed.box(0xeab081,side*.699,.388,0,.107,.085,3.84);
+  }
+  for(let i=0;i<6;i++){
+    const z=(i-2.5)*.63;
+    bed.add(cluster,i%2?0x436128:0x53712b,0,.61,z,.72,.53+.043*Math.sin(i*8),.68,0,i*.52,0);
+    for(let j=0;j<6;j++){
+      const a=1.24*j+i, depth=.36+.1*Math.sin(i*37+j);
+      bed.add(bloom,[0xffb014,0xc63727,0xfe8035,0xffc634,0xe34d3a][(i+j)%5],
+        Math.cos(a)*depth,.927+.101*Math.sin(i*j*2.7),z+.28*Math.sin(a),.112,.112,.112,0,a,0);
+    }
+  }
+  const gardens=[];
+  for(const s of signs){
+    for(const d of [-88,-82,-75,-69,-63,-26,-20,20,26,61,67,73,79,85,105,111,117,123,129,135,142,151,158]){
+      gardens.push([10.44*s,0,d,s<0?pi:0]);
+    }
+    for(const [start,end] of walks)for(let d=start+9;d<end-9;d+=32){
+      // Clear of the two transverse paths at the lawns' outer ends.
+      if(Math.abs(d-266)<8||Math.abs(d-1160)<13)continue;
+      const [x,z]=vista(d,11.47*s);
+      if(!blocked(x,z))gardens.push([11.47*s,0,d,s<0?pi:0]);
+    }
+  }
+  const beds=place(bed.geo(),paint,gardens,'Marigold beds · Kartavya Path');
+  gardens.forEach(([, ,z],i)=>beds.setColorAt(i,new T.Color().setRGB(
+    .98+.21*Math.cos(z*1.2),.93+.15*Math.cos(z*.4),.94+.12*Math.sin(z*2.7))));
+
+  // Traffic signals mark the actual boulevard crossings. The small lenses
+  // are instanced separately to update the signal without re-uploading posts.
+  const signal=new Batch(), zebra=new Batch(), signals=[];
+  signal.cyl(iron,0,.52,0,.133,.216,1.04);
+  signal.cyl(0xe6aa33,0,2,0,.071,.093,3.18);
+  for(const y of [1.24,1.81,2.38])signal.cyl(iron,0,y,0,.099,.1,.28);
+  signal.box(0xe5cb83,0,3.62,.066,.688,1.61,.22);
+  signal.box(0x182427,0,3.62,.19,.594,1.54,.21);
+  for(let j=0;j<3;j++){
+    signal.cyl(0x141619,0,4.09-j*.47,.311,.218,.219,.081,12,pi/2);
+    signal.box(0x1b2221,0,4.297-j*.47,.424,.42,.04,.342);
+  }
+  for(const [d,width] of [[178,6],[459,9.6],[1077,10.7],[1696,11.7]]){
+    for(const s of signs){
+      const edge=d+s*(width+2.7);
+      signals.push([s*6.78,0,edge,s===1?0:pi]);
+      // Leave space around the central dashed stripe under the course gates.
+      for(let i=0;i<12;i++)zebra.box(0xf1e8d3,(i-5.5)*.95,.059,edge,.52,.008,2.31);
+      zebra.box(0xece5cb,s*2.93,.059,edge+2.1*s,5.4,.008,.21);
+    }
+  }
+  place(signal.geo(),paint,signals,'Boulevard signal posts');
+  place(zebra.geo(),paint,[[0,0,0]],'Pedestrian crossings',false);
+  const lensPositions=[];
+  for(const [x,y,z,angle] of signals)for(let j=0;j<3;j++){
+    lensPositions.push([x,y+4.09-.47*j,z+.367*Math.cos(angle),angle]);
+  }
+  const lenses=place(new T.CircleGeometry(.171,14),new T.MeshBasicMaterial({toneMapped:false}),
+    lensPositions,'Crossing lights',false);
+  const bulbs=['#ff4926','#ffc845','#65ff92','#412b27','#413721','#1c4032'].map(c=>new T.Color(c));
+  let lastSecond=-1;
+  function signalCycle(t){
+    const sec=Math.floor(t);
+    if(lastSecond===sec)return;
+    lastSecond=sec;
+    // Visible street furniture only. The time trial is a closed cycling course.
+    for(let i=0;i<signals.length;i++){
+      const phase=(sec+Math.floor(i/2)*13)%44;
+      const active=phase<24?2:phase<28?1:0;
+      for(let j=0;j<3;j++)lenses.setColorAt(3*i+j,bulbs[active===j?j:j+3]);
+    }
+    lenses.instanceColor.needsUpdate=true;
+  }
+  signalCycle(0);
+
   const mast = new Batch();
   mast.cyl(0xd4ba83,0,4.37,0,.04,.088,8.74);
   mast.cyl(iron,0,.24,0,.135,.23,.48);
@@ -312,6 +527,7 @@ function createStreets() {
   const fabric = new T.PlaneGeometry(3,2,20,6);
   fabric.translate(1.5,7.5,0);
   const cloth = new T.MeshStandardMaterial({map:tricolor,side:T.DoubleSide,roughness:.9});
+  lightAtDusk(cloth,0xfff5eb,.44,tricolor);
   place(fabric,cloth,flags,'Tricolours');
   // Connaught Place. The place label lies near the south edge of the park.
   // Derive the centre of curvature from the mapped park, then put bays along
@@ -462,7 +678,7 @@ function createStreets() {
       }
     }
     if(bays.length){
-      const arcade=add(bay.geo(),paint,'Connaught Place · curved colonnades',bays.length);
+      const arcade=add(...withBulbs(bay,{[glass]:1},.63),'Connaught Place · curved colonnades',bays.length);
       bays.forEach((matrix,i)=>arcade.setMatrixAt(i,matrix));
       arcade.computeBoundingSphere();
     }
@@ -517,17 +733,26 @@ function createStreets() {
     if (Math.abs(mid[0]-gx)>3800 || Math.abs(mid[1]-gz)>3600) continue;
     routes.push({pts:way.pts,cumulative,d,offset:Math.min(3.7,way.w*.29),speed:6+random()*4,phase:random()*d});
   }
-  const fleet=new T.InstancedMesh(auto.geo(),paint,Math.max(1,2*routes.length));
+  const fleet=new T.InstancedMesh(...withBulbs(auto,{[0xff3b24]:2,[0xffebcb]:3},2.45),Math.max(1,2*routes.length));
   fleet.count=0;
   fleet.instanceMatrix.setUsage(T.DynamicDrawUsage);
   fleet.name='Auto rickshaws'; fleet.castShadow = fleet.receiveShadow = true;
   fleet.frustumCulled=false;
   scene.add(fleet);
+  const dippedBeam=new T.PlaneGeometry(8.9,3.6).rotateX(-pi/2).translate(5.21,.045,0);
+  const headlights=new T.InstancedMesh(dippedBeam,glowMaterial(0xffe7ac,.47),fleet.instanceMatrix.count);
+  headlights.name='Auto headlamp pools';
+  headlights.frustumCulled=false;
+  headlights.instanceMatrix=fleet.instanceMatrix;
+  scene.add(headlights);
   const obj=new T.Object3D();
   let t=0;
   return function updateStreets(dt,player) {
     t+=dt;
     const {x,z} = player.pos;
+    signalCycle(t);
+    updateLighting();
+    updateLanterns(player);
     updateCentralPark?.(x,z,t);
     if(t<=dt || (Math.abs(x-gx)<550 && Math.abs(z-gz)<400)) {
       const {position,uv}=fabric.attributes;
@@ -562,6 +787,6 @@ function createStreets() {
         fleet.setMatrixAt(count++,obj.matrix);
       }
     }
-    fleet.count=count; fleet.instanceMatrix.needsUpdate=true;
+    headlights.count=fleet.count=count; fleet.instanceMatrix.needsUpdate=true;
   };
 }

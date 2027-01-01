@@ -73,11 +73,27 @@ dialog .action{width:100%;margin-top:10px}dialog strong{color:var(--gold)}
 @media (pointer:coarse),(max-width:800px){#touch{display:flex}#tips{display:none}#meters{bottom:98px;left:18px}#speed{font-size:3rem}#minimap{width:117px;bottom:98px;right:15px}#flash{bottom:35%;width:max-content;max-width:80%}#track{width:112px}#brand .micro{font-size:12px}#status{top:13px;left:13px;padding:9px;max-width:49%}#place{font-size:.95rem}#hud .tools{top:14px;right:12px;gap:5px}.tools button{width:39px;height:39px}#race{top:80px;padding:6px 12px;min-width:140px}#time{font-size:1.5rem}.action{font-size:1.2rem;min-width:135px;padding:.65em .85em}.foot{font-size:14px}}
 @media (max-aspect-ratio:4/5){#menu{background-position:74% center;padding-left:6vw;align-items:flex-end;padding-bottom:20vh}#menu:before{background:linear-gradient(0deg,#031417f5 2%,#0314179a 29%,transparent 63%,#0414174d)}h1{font-size:min(25vw,15vh);line-height:.9}h1 em{display:inline;margin-left:.15em}#brand{top:5%}.foot{bottom:9%}#attribution{left:6vw;bottom:3%;right:auto}.playing #attribution{left:0;right:0;text-align:center;font-size:11px;bottom:5px}#chooser{gap:8px}#status svg{display:none}#touch{bottom:30px}dialog{padding:24px}#touch button{width:min(15vw,51px);height:min(15vw,51px)}}
 @media (max-height:530px){#brand{top:5%}#brand .micro{font-size:11px}.stripes i{height:17px;width:6px}h1{font-size:22vh;margin-bottom:.19em}.action{font-size:1.1rem;min-height:40px;padding:.35em .7em}.foot{bottom:4%;font-size:13px}#minimap{width:92px;bottom:90px}#meters{bottom:95px}#touch button{width:46px;height:46px}#flash{bottom:23%}#race{top:12px}#loading{top:100%}.playing #attribution{bottom:1px}}
+.selections{display:flex;gap:8px;margin:10px 0 24px}
+.selections button{flex:1;border:1px solid #fff4;background:#ffffff08;min-height:48px;border-radius:9px}
+.selections [aria-pressed=true]{color:#132121;background:#ffad65;border-color:#ffad65}
+#resolution{color:#b7ccc9;font-size:14px}
+@media(max-width:520px){#hud .tools{width:132px;justify-content:flex-end;flex-wrap:wrap}
+#hud .tools #pause{order:-2}#hud .tools #mapbtn{order:-3}#hud .tools #light{order:-4}
+#hud .tools button{width:36px;height:36px}#race{top:104px}.foot{gap:16px}.foot button{gap:6px}}
+@media(max-width:360px){.foot{gap:10px;font-size:13px}.foot button svg{display:none}.action{min-width:121px;font-size:1.09rem}}
+.courses{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.courses button{flex-direction:column;border:1px solid #fff4;border-radius:11px;background:#ffffff09;overflow:hidden;gap:0}
+.courses button:hover,.courses button:focus-visible{border-color:#ffb570;background:#ffffff1a}
+.courses canvas{width:100%;height:auto}.courses span{display:block;font-size:.79rem;font-weight:500;padding:12px 5px 17px;color:#c5d7d9}
+.courses b{display:block;font:italic 700 1.42rem Barlow,sans-serif;text-transform:uppercase;color:#fff5e8;margin-bottom:6px}
+@media(max-width:410px){.courses span{font-size:.74rem}.courses b{font-size:1.18rem}}
 </style>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute;width:0;height:0" aria-hidden="true">
 <defs>
+<symbol id="sunIcon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></symbol>
+<symbol id="moonIcon" viewBox="0 0 24 24"><path d="M20.9 14.4A9 9 0 0 1 9.55 3.1A9 9 0 1 0 20.9 14.4Z"/><path d="M18 3v5m-2.5-2.5h5"/></symbol>
 <symbol id="bikeIcon" viewBox="0 0 24 24"><circle cx="5" cy="16" r="4"/><circle cx="19" cy="16" r="4"/><path d="m5 16 5-8 3 8H5m8 0 4-8H9m10 8-3-11h-3M8 5h3"/></symbol>
 <symbol id="flagIcon" viewBox="0 0 24 24"><path d="M5 21V4c5-4 9 4 15 0v10c-6 4-10-4-15 0"/><path fill="currentColor" stroke="none" d="m5 4 5-.3v5L5 9zm5 4 5 1.4v5L10 13zm5-3h5v5h-5z"/></symbol>
 <symbol id="pin" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></symbol>
@@ -91,13 +107,14 @@ dialog .action{width:100%;margin-top:10px}dialog strong{color:var(--gold)}
  <div id="start">
   <h1>Ride <em>Delhi</em></h1>
   <div id="chooser">
-   <button id="free" class="action primary" disabled><svg><use href="#bikeIcon"/></svg>Free ride</button>
-   <button id="trial" class="action" disabled><svg><use href="#flagIcon"/></svg>Time trial</button>
+   <button id="free" class="action primary" disabled><svg viewBox="0 0 24 24"><use href="#bikeIcon"/></svg>Free ride</button>
+   <button id="trial" class="action" disabled><svg viewBox="0 0 24 24"><use href="#flagIcon"/></svg>Time trial</button>
   </div>
   <div id="loading" role="status">Loading Central Delhi…</div>
  </div>
  <div class="foot">
   <button id="help"><svg viewBox="0 0 24 24"><rect x="1" y="5" width="22" height="14" rx="3"/><path d="M5 9h.2M9 9h.2m3.8 0h.2M17 9h.2M5 12h.2M9 12h.2m3.8 0h.2M17 12h.2M8 15h8"/></svg>Controls</button>
+  <button id="graphics"><svg viewBox="0 0 24 24"><path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h3m4 0h11"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg>Graphics</button>
   <button id="credits"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.2"/></svg>Credits</button>
  </div>
  <div class="tools">
@@ -105,10 +122,11 @@ dialog .action{width:100%;margin-top:10px}dialog strong{color:var(--gold)}
  </div>
 </main>
 <div id="hud" hidden>
- <div id="status"><svg><use href="#pin"/></svg><div><div id="place">India Gate</div><div id="mode">Free ride</div></div></div>
+ <div id="status"><svg viewBox="0 0 24 24"><use href="#pin"/></svg><div><div id="place">India Gate</div><div id="mode">Free ride</div></div></div>
  <div id="race" hidden><div id="time">0:00.00</div><div id="gates"></div></div>
  <div class="tools">
- <button id="fly" title="Fly (R) or land (F)" aria-label="Fly or land"><svg><use href="#plane"/></svg></button>
+ <button id="light" title="Daylight or blue hour (L)" aria-label="Switch to blue hour"><svg viewBox="0 0 24 24"><use href="#moonIcon"/></svg></button>
+ <button id="fly" title="Fly (R) or land (F)" aria-label="Fly or land"><svg viewBox="0 0 24 24"><use href="#plane"/></svg></button>
  <button id="cam" title="Change camera (C)" aria-label="Change camera"><svg viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4v13H3Z"/><circle cx="12" cy="13" r="4"/></svg></button>
  <button id="mapbtn" title="City map (M)" aria-label="City map"><svg viewBox="0 0 24 24"><path d="m2 5 7-3 6 3 7-3v17l-7 3-6-3-7 3V5Zm7-3v17m6-14v17"/></svg></button>
  <button id="pause" title="Pause (Esc)" aria-label="Pause"><svg viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14m8-14v14"/></svg></button>
@@ -118,7 +136,7 @@ dialog .action{width:100%;margin-top:10px}dialog strong{color:var(--gold)}
  <div id="tips"><span><kbd>W</kbd> Pedal</span><span><kbd>S</kbd> Brake</span><span><kbd>A</kbd><kbd>D</kbd> Steer</span><span><kbd>Shift</kbd> Sprint</span></div>
  <div id="flash" hidden role="status"></div>
  <div id="touch">
-  <div><button class="round" id="btnA" aria-label="Left"><svg><use href="#chev"/></svg></button><button class="round" id="btnD" aria-label="Right"><svg style="transform:rotate(180deg)"><use href="#chev"/></svg></button></div>
+  <div><button class="round" id="btnA" aria-label="Left"><svg viewBox="0 0 24 24"><use href="#chev"/></svg></button><button class="round" id="btnD" aria-label="Right"><svg style="transform:rotate(180deg)"><use href="#chev"/></svg></button></div>
   <div><button class="round" id="btnShift" aria-label="Sprint"><svg viewBox="0 0 24 24"><path d="M14 2 4 14h7l-1 8 10-12h-7z"/></svg></button><button class="round" id="btnS" aria-label="Brake"><svg style="transform:rotate(-90deg)"><use href="#chev"/></svg></button><button class="round" id="btnW" aria-label="Pedal"><svg style="transform:rotate(90deg)"><use href="#chev"/></svg></button></div>
  </div>
 </div>

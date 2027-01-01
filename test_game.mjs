@@ -78,10 +78,10 @@ function simulation(webgl) {
   sandbox.window = sandbox;
   const ctx = vm.createContext(sandbox);
   vm.runInContext(read('data.js'),ctx,{filename:'game/data.js'});
-  const source = ['architecture.js', 'rider.js','streets.js','rider2d.js','software.js','game.js'].map(read).join('\n');
+  const source = ['inner-circle.js', 'light.js', 'architecture.js', 'rider.js','streets.js','rider2d.js','software.js','game.js'].map(read).join('\n');
   vm.runInContext('"use strict";\n'+source,ctx,{filename:'game-sources.js'});
   const game = vm.runInContext(`({
-    scene, state, D, buildings, groves, roads, footprints, bike, gate, course, panel,
+    scene, state, D, buildings, groves, roads, footprints, bike, gate, get course(){return course}, panel, get daylight(){return daylight},
     architecture,nearestStreet,bridgeGrid,onBridge,insideAny,waterPolys,
     drawFrame, advance, blocked, buildStep, get built(){return built},
     get trial(){return trial}, get checkpoint(){return checkpoint}, get elapsed(){return elapsed}
@@ -183,7 +183,12 @@ function run(webgl) {
     key('KeyF'); assert.equal(state.mode,'ride');
     key('KeyC'); key('KeyC'); g.drawFrame(.016); assert(!g.bike.visible);
   }
-  $('trial').onclick();
+  $('graphics').onclick();assert(g.panel.open);
+  $('sky0').onclick();g.drawFrame(.04);assert.equal(g.daylight,0);
+  $('q2').onclick();$('q1').onclick();
+  $('sky1').onclick();assert.equal(g.daylight,1);
+  $('apply').onclick();assert(!g.panel.open);
+  $('trial').onclick();$('courses').children.find(b=>b.id==='sprint').onclick();
   assert(g.trial && g.gate.visible && g.elapsed===0 && g.checkpoint===0);
   assert.equal(g.course.length,7);
   key('KeyW');
@@ -202,6 +207,23 @@ function run(webgl) {
   assert(g.elapsed>0 && g.elapsed<140 && storage.size===1);
   assert(Math.abs(state.metres-1141)<2,'Unexpected course length');
   console.log('All gates cleared with W in',g.elapsed.toFixed(2),'seconds');
+  $('close').onclick();
+  $('trial').onclick();$('courses').children.find(b=>b.id==='circuit').onclick();
+  assert(g.trial && g.course.length===18);
+  // Follow the tangent by steering with the same A/D keys used by players.
+  key('KeyW');
+  for(let i=0;i<90*125 && g.trial;i++){
+    const [x,z]=g.course[g.checkpoint];
+    const angle=Math.atan2(state.pos.z-z,x-state.pos.x)-state.heading;
+    const err=Math.atan2(Math.sin(angle),Math.cos(angle));
+    key('KeyA',err>.045);key('KeyD',err<-.045);
+    const prev=g.checkpoint;
+    g.advance(1/90);
+    if(g.checkpoint!==prev)g.drawFrame(.016);
+  }
+  assert(!g.trial && g.checkpoint===18 && storage.size===2,'Circuit did not finish at '+g.checkpoint);
+  assert(state.metres>755&&state.metres<811);
+  console.log('Inner Circle passed in',g.elapsed.toFixed(2),'seconds over',state.metres.toFixed(1),'metres');
   if(webgl) checkScene(g.scene);
 }
 

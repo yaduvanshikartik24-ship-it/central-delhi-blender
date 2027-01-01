@@ -84,6 +84,9 @@ function facadeMaterial(style){
   const canvas=document.createElement('canvas'), side=1024;
   canvas.width=canvas.height=side;
   const g=canvas.getContext('2d');
+  const mask=document.createElement('canvas');mask.width=mask.height=side;
+  const m=mask.getContext('2d');
+  m.fillStyle='#000';m.fillRect(0,0,side,side);
   const box=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h);};
   let seed=117+style;
   const rng=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
@@ -97,6 +100,14 @@ function facadeMaterial(style){
       box(Math.max(x,0),y+1,x<0?15:Math.min(31,256-x),9.6,'rgb('+l+','+(l-32)+','+(l-47)+')');
     }
     const x=glazed?6:47,w=256-2*x,y=glazed?15:45,h=glazed?207:145;
+    if(Math.sin(k*47.2+style*3)>.04){
+      const ox=k%4*256,oy=(k>>2)*256;
+      m.fillStyle=k%3===2?'#ffe4af':'#f9a656';
+      m.fillRect(ox+x+6,oy+y+7,w-12,h-14);
+      m.fillStyle='#111';m.fillRect(ox+125,oy+y,6,h);m.fillRect(ox+x,oy+y+h*.24,w,4);
+      if(glazed)for(const col of [66,190])m.fillRect(ox+col,oy+y,5,h);
+      if(k%2===0){m.fillStyle='#643a2e';m.fillRect(ox+x+6,oy+y+7,w*.43,h-14);}
+    }
     box(x-6,y-4,w+12,h+12,'#e4dfd4');
     box(x,y,w,h,'#574f46');
     const light=g.createLinearGradient(0,y,0,y+h);
@@ -124,5 +135,7 @@ function facadeMaterial(style){
   const map=new T.CanvasTexture(canvas);
   map.colorSpace=T.SRGBColorSpace;map.wrapS=map.wrapT=T.RepeatWrapping;
   map.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
-  return new T.MeshStandardMaterial({map,vertexColors:true,roughness:style===1?.42:.86,metalness:style===1?.12:0});
+  const emissiveMap=new T.CanvasTexture(mask);
+  emissiveMap.colorSpace=T.SRGBColorSpace;emissiveMap.wrapS=emissiveMap.wrapT=T.RepeatWrapping;
+  return new T.MeshStandardMaterial({map,emissiveMap,emissive:0xffefd8,emissiveIntensity:0,vertexColors:true,roughness:style===1?.42:.86,metalness:style===1?.12:0});
 }

@@ -41,6 +41,7 @@ const canvas = document.createElement('canvas');
 const gl = canvas.getContext('webgl2', {antialias:true, powerPreference:'high-performance'});
 const renderer = gl && new T.WebGLRenderer({canvas, context:gl, antialias:true});
 const softwareMode = !renderer;
+let daylight=1,targetLight=1,quality=1;
 const touchScreen = matchMedia('(pointer: coarse)').matches;
 if (renderer) {
   renderer.setPixelRatio(Math.min(devicePixelRatio, touchScreen ? 1.5 : 2));
@@ -76,7 +77,8 @@ sun.shadow.camera.near = 50; sun.shadow.camera.far = 1200;
 sun.shadow.camera.left = sun.shadow.camera.bottom = -60; sun.shadow.camera.right = sun.shadow.camera.top = 60;
 sun.shadow.bias = -0.00008; sun.shadow.normalBias = 0.04;
 scene.add(sun, sun.target);
-scene.add(new T.HemisphereLight('#dfedff', '#ddc09c', 1.32));
+const ambient=new T.HemisphereLight('#dfedff','#ddc09c',1.32);
+scene.add(ambient);
 // The sky texture is a tone-mapped Poly Haven panorama. Rotate the brightest
 // part towards the measured sun. Blend the horizon with distance haze.
 const sky = new T.Mesh(new T.SphereGeometry(1450,48,28), new T.ShaderMaterial({
@@ -103,7 +105,9 @@ const grassTex = texture('art/grass.webp',6);
 const flatMat = new T.MeshStandardMaterial({map:grassTex,vertexColors:true,roughness:1});
 const waterMat = new T.MeshStandardMaterial({ color: '#4b7290', roughness: 0.35, metalness: 0.1 });
 
-const ground = new T.Mesh(new T.PlaneGeometry(40000,40000,128,128), new T.MeshStandardMaterial({color:0xbcb09b,roughness:1}));
+const ground = new T.Mesh(new T.PlaneGeometry(40000,40000,128,128), new T.MeshStandardMaterial({color:0xe0d3c3,roughness:1,map:texture('art/paving.webp',4.8)}));
+const groundUV=ground.geometry.getAttribute('uv');
+for(let i=0;i<groundUV.count;i++)groundUV.setXY(i,groundUV.getX(i)*40000,groundUV.getY(i)*40000);
 ground.rotation.x = -Math.PI / 2; ground.position.y = -0.12; ground.receiveShadow = true;
 scene.add(ground);
 
@@ -330,10 +334,18 @@ waterPolys.push(...regions(wxy,wend));
 const bike=buildRider(), gate=buildGate();
 scene.add(bike,gate);
 const state={mode:'ride',pos:new T.Vector3(),heading:-theta,v:0,lean:0,cam:0,orbit:0,pitch:0,zoom:1,metres:0};
+const illuminate=softwareMode?null:rideLighting();
 const panel=$('dialog'),keys=new Set();
 let updateStreets=()=>{},built=false,playing=false,trial=false,started=false,elapsed=0,checkpoint=0,turn=0;
 let actionTime=0,clock=0,drag=null,flashTime=0;
-const course=[1050,887,724,561,398,235,72].map(d=>vista(d));
+const straight=[1050,887,724,561,398,235,72].map(d=>vista(d));
+const innerLoop=innerCircleRoute();
+let course=straight,circuit=false;
+const lapLength=innerLoop.slice(1).reduce((sum,[x,z],i)=>sum+Math.hypot(x-innerLoop[i][0],z-innerLoop[i][1]),0);
+function stageHeading(){
+  const [a,b]=innerLoop[checkpoint],[x,z]=innerLoop[checkpoint+1];
+  return Math.atan2(b-z,x-a);
+}
 const startDistance=1213;
 const baseMap=document.createElement('canvas');
 const extent=6200;
@@ -429,7 +441,7 @@ function buildStep(){
     const marks=[];
     for(let d=168;d<1970;d+=9)marks.push({pts:[vista(d),vista(d+3)],w:.115,c:[.86,.83,.70]});
     materialize(ribbon(marks,.055),stripeMat);
-    materialize(fillGeometry(parks,-.022,0xfff3bb,.1),flatMat);
+    materialize(fillGeometry(parks,-.022,0xa3ffba,.1),flatMat);
     materialize(fillGeometry(waterPolys,.002,0xffffff,0),waterMat);
     architecture?.install();
     addForest();
@@ -472,6 +484,9 @@ function drawMap(target,radius,whole=false){
   g.save();g.translate(w/2,h/2);g.scale(scale,scale);g.translate(-x,-z);
   g.drawImage(baseMap,-extent,-extent,extent*2,extent*2);
   if(trial) {
+    if(circuit){
+      g.beginPath();for(const pt of innerLoop)g.lineTo(...pt);g.strokeStyle='#ffb66e';g.lineWidth=3/scale;g.stroke();
+    }
     const next=course[checkpoint];
     if(next){
       g.lineWidth=5/scale; g.strokeStyle='#ffc176';
@@ -521,13 +536,16 @@ function dialog(title,body,options=[],css=''){
   panel.scrollTop=0;
 }
 function help(){
-  dialog('Controls',`<p>Pedal through the arch or take a timed ride along Kartavya Path. The timer starts on your first pedal stroke.</p>
+  dialog('Controls',`<p>Explore Delhi or race along Kartavya Path and around Connaught Place. The timer starts on your first pedal stroke.</p>
   <div class="row"><span>Pedal and brake</span><b>W / S or ↑ / ↓</b></div>
   <div class="row"><span>Steer</span><b>A / D or ← / →</b></div>
   <div class="row"><span>Sprint</span><b>Shift or lightning</b></div>
   <div class="row"><span>Look around and zoom</span><b>Drag / scroll</b></div>
   <div class="row"><span>City map</span><b>M</b></div>
-  ${softwareMode?'<p>Software graphics active. Flight and extra camera angles require WebGL 2.</p>':`<div class="row"><span>Switch camera</span><b>C</b></div>
+  <div class="row"><span>Switch camera</span><b>C</b></div>
+  <div class="row"><span>Daylight or blue hour</span><b>L</b></div>
+  <div class="row"><span>Save a 4K photo</span><b>K</b></div>
+  ${softwareMode?'<p>Software graphics active. Free flight requires WebGL 2.</p>':`
   <div class="row"><span>Fly / land in free ride</span><b>R / F</b></div>
   <div class="row"><span>Fly up / down</span><b>Space / Shift</b></div>`}
   <div class="row"><span>Reset / pause</span><b>X / Escape</b></div>
@@ -541,7 +559,7 @@ function credits(){
 }
 function pause(){
   if(!playing)return;
-  dialog('Paused','', [['Resume',()=>{}],[trial?'Restart trial':'Reset ride',()=>start(trial)],['Controls',help],['Main menu',menu]]);
+  dialog('Paused','', [['Resume',()=>{}],[trial?'Restart trial':'Reset ride',()=>start(trial,circuit)],['Graphics',graphics],['Save 4K photo',photo],['Controls',help],['Main menu',menu]]);
 }
 function nearestStreet(x,z){
   let best=100**2, destination;
@@ -593,10 +611,10 @@ function cityMap(){
   }
 }
 function hud(){
-  $('mode').textContent=state.mode==='fly'?'Flying':trial?'Time trial':'Free ride';
+  $('mode').textContent=state.mode==='fly'?'Flying':trial?(circuit?'Inner Circle':'Time trial'):'Free ride';
   $('fly').hidden=trial||softwareMode;
   $('fly').querySelector('use').setAttribute('href',state.mode==='fly'?'#bikeIcon':'#plane');
-  $('cam').hidden=softwareMode||state.mode==='fly';
+  $('cam').hidden=state.mode==='fly';
   $('race').hidden=!trial;
   $('tips').hidden=touchScreen||state.mode==='fly'||actionTime>9;
 }
@@ -612,7 +630,7 @@ function flight(){
   state.v=0;state.orbit=0;turn=0;hud();
 }
 function switchCamera(){
-  if(softwareMode||state.mode==='fly')return;
+  if(state.mode==='fly')return;
   state.cam=(state.cam+1)%3; state.orbit=state.pitch=0;state.zoom=1;
   flash(['Chase view','Close view','Rider view'][state.cam],1.2);
 }
@@ -631,23 +649,52 @@ function relocate(x,z,angle){
   turn=0;clearInput();hud();
 }
 function resetPosition(){
-  relocate(...vista(trial?startDistance-checkpoint*163+(checkpoint?16:0):99),-theta);
+  if(trial&&circuit)relocate(...innerLoop[checkpoint],stageHeading());
+  else relocate(...vista(trial?startDistance-checkpoint*163+(checkpoint?16:0):99),-theta);
   if(trial&&started){elapsed+=3;flash('Back on course · +3 seconds');}
 }
 function placeGate(){
   gate.visible=trial&&checkpoint<course.length;
   if(!gate.visible)return;
   const [x,z]=course[checkpoint];
-  gate.position.set(x,.02,z);gate.rotation.y=Math.PI/2-theta;
+  gate.position.set(x,.02,z);gate.rotation.y=Math.PI/2+(circuit?stageHeading():-theta);
   gate.userData.animate(0,checkpoint===course.length-1);
 }
-function start(timed){
+function trialChooser(){
+  dialog('Time trial', '<div class="courses" id="courses"></div><p>The timer starts when you pedal. Reset to the last gate for a three-second penalty.</p>');
+  for(const [label,route,desc,turning] of [
+    ['Kartavya Path',[vista(startDistance),...straight],'1.14 km · 7 gates · Sprint',false],
+    ['Inner Circle',innerLoop,(lapLength/1000).toFixed(2)+' km · '+(innerLoop.length-1)+' gates · Circuit',true]
+  ]){
+    if(route.length<2)continue;
+    const button=document.createElement('button'), preview=document.createElement('canvas');
+    preview.width=320;preview.height=252;
+    const g=preview.getContext('2d');
+    const xs=route.map(p=>p[0]),zs=route.map(p=>p[1]);
+    const cx=(Math.max(...xs)+Math.min(...xs))/2,cz=(Math.max(...zs)+Math.min(...zs))/2;
+    const fit=Math.min(276/(Math.max(...xs)-Math.min(...xs)),205/(Math.max(...zs)-Math.min(...zs)));
+    g.translate(160,126);g.scale(fit,fit);g.translate(-cx,-cz);
+    g.drawImage(baseMap,-extent,-extent,extent*2,extent*2);
+    g.beginPath();for(const p of route)g.lineTo(...p);
+    g.lineWidth=6/fit;g.strokeStyle='#ff952f';g.stroke();
+    for(const [x,z] of route){g.beginPath();g.arc(x,z,4.7/fit,0,Math.PI*2);g.fillStyle='#ffefd6';g.fill();}
+    g.beginPath();g.arc(...route[0],8/fit,0,Math.PI*2);g.fillStyle='#14e8b0';g.fill();
+    button.id=turning?'circuit':'sprint';
+    button.appendChild(preview);
+    const text=document.createElement('span');text.innerHTML='<b>'+label+'</b>'+desc;
+    button.appendChild(text);
+    button.onclick=()=>{closePanel();start(true,turning);};
+    $('courses').appendChild(button);
+  }
+}
+function start(timed,turning=false){
   if(!built)return;
+  circuit=timed&&turning;course=circuit?innerLoop.slice(1):straight;
   trial=timed;playing=true;started=false;elapsed=checkpoint=actionTime=state.cam=state.metres=0;
   $('menu').hidden=true;$('hud').hidden=false;$('flash').hidden=true;document.body.classList.add('playing');
   resetPosition();placeGate();clock=performance.now();
-  if(trial)flash('Ride through all seven gates. Pedal to start.',3);
-  else if(softwareMode)flash('Software graphics · WebGL 2 enables full 3D',3);
+  if(trial)flash(circuit?'Follow the marked gates around Inner Circle.':'Ride through all seven gates. Pedal to start.',3);
+  else if(!touchScreen)flash('L for lighting · C for camera · K for a 4K photo',3);
   drawFrame(0);
 }
 function menu(){
@@ -655,7 +702,7 @@ function menu(){
   document.body.classList.remove('playing');$('free').focus({preventScroll:true});
 }
 function finish(){
-  const storageKey='ride-delhi.v1.vista';
+  const storageKey=circuit?'ride-delhi.v1.circle':'ride-delhi.v1.vista';
   let best;
   try{
     best=Number(localStorage.getItem(storageKey))||Infinity;
@@ -663,21 +710,22 @@ function finish(){
   }catch{}
   const record=best?(elapsed<best?'Personal best':'Best time '+readTime(best)):'Course complete';
   started=false;state.v=0;trial=false;hud();
-  dialog('Finish',`<h3>${record}</h3><div class="display" style="font-size:4rem">${readTime(elapsed)}</div><p>1.14 km along Kartavya Path · 7 of 7 gates</p>`,
-    [['Race again',()=>start(true)],['Keep riding',()=>{}],['Main menu',menu]]);
+  dialog('Finish',`<h3>${record}</h3><div class="display" style="font-size:4rem">${readTime(elapsed)}</div><p>${circuit?(lapLength/1000).toFixed(2)+' km around Inner Circle':'1.14 km along Kartavya Path'} · ${course.length} of ${course.length} gates</p>`,
+    [['Race again',()=>start(true,circuit)],['Keep riding',()=>{}],['Main menu',menu]]);
 }
 function raceTick(){
   if(!trial)return;
   const [x,z]=course[checkpoint];
   const dx=state.pos.x-x,dz=state.pos.z-z;
-  const forward=dx*ax+dz*azm,lateral=dz*ax-dx*azm;
+  const vx=circuit?Math.cos(stageHeading()):ax, vz=circuit?-Math.sin(stageHeading()):azm;
+  const forward=dx*vx+dz*vz,lateral=dz*vx-dx*vz;
   if(Math.abs(forward)<1.1 && Math.abs(lateral)<4.5){
     checkpoint++;placeGate();
     if(checkpoint===course.length){finish();return;}
     flash('Gate '+checkpoint+' cleared',1.1);
-  } else if(forward>4) resetPosition();
+  } else if(forward>4 || (circuit&&Math.hypot(dx,dz)>130))resetPosition();
 }
-$('free').onclick=()=>start(false);$('trial').onclick=()=>start(true);
+$('free').onclick=()=>start(false);$('trial').onclick=trialChooser;
 $('help').onclick=help;$('credits').onclick=credits;
 $('pause').onclick=pause;$('cam').onclick=switchCamera;$('fly').onclick=flight;
 $('mapbtn').onclick=$('minimap').onclick=cityMap;
@@ -698,6 +746,8 @@ window.addEventListener('keydown',e=>{
   if(e.code==='KeyF'&&state.mode==='fly'||e.code==='KeyR'&&state.mode==='ride')flight();
   if(e.code==='KeyM')cityMap();
   if(e.code==='KeyC')switchCamera();
+  if(e.code==='KeyL')switchLight();
+  if(e.code==='KeyK')photo();
   if(e.code==='KeyX')resetPosition();
   if(e.code==='Escape'||e.code==='KeyP'){e.preventDefault();pause();}
 });
@@ -763,6 +813,7 @@ const sight=new T.Vector3();
 function drawFrame(dt){
   const {x,z}=state.pos, flying=state.mode==='fly';
   if(!softwareMode){
+    illuminate(daylight);
     bike.visible=!flying&&state.cam!==2;
     bike.position.set(x,.055,z);
     bike.rotation.set(-state.lean,state.heading,0,'YXZ');
@@ -783,6 +834,7 @@ function drawFrame(dt){
       sight.set(x+c*3,1.39+state.pitch*6,z+s*3);
     }
     camera.lookAt(sight);
+    if(!flying)camera.rotateZ(state.lean*(state.cam===2?.35:.13));
     const fov=58+Math.min(6,Math.abs(state.v)*.35);
     const far=flying?9500:1550;
     if(Math.abs(camera.fov-fov)>.1||camera.far!==far){
@@ -803,7 +855,15 @@ function drawFrame(dt){
       mesh.castShadow=!flying&&dist<(130+b.radius)**2;
     }
     renderer.render(scene,camera);
-  }else drawSoftware(dt);
+  }else{
+    drawSoftware(dt);
+    if(daylight<1){
+      const g=canvas.getContext('2d');
+      g.save();g.resetTransform();g.globalCompositeOperation='multiply';
+      g.globalAlpha=(1-daylight)*.59;g.fillStyle='#586ead';
+      g.fillRect(0,0,canvas.width,canvas.height);g.restore();
+    }
+  }
   $('speed').textContent=Math.round(Math.abs(state.v)*(flying?1:3.6));
   $('unit').textContent=flying?'M/S':'KM/H';
   $('distance').textContent=flying?Math.round(state.pos.y)+' m altitude':(state.metres/1000).toFixed(2)+' km';
@@ -811,7 +871,10 @@ function drawFrame(dt){
   if(trial){
     $('time').textContent=readTime(elapsed);
     const [tx,tz]=course[checkpoint];
-    $('gates').textContent=(checkpoint===6?'Finish':'Gate '+(checkpoint+1)+' / 7')+' · '+Math.round(Math.hypot(tx-x,tz-z))+' m';
+    const delta=Math.atan2(z-tz,tx-x)-state.heading;
+    const yawError=Math.atan2(Math.sin(delta),Math.cos(delta));
+    const hint=!circuit||Math.abs(yawError)<.12?'':yawError>0?'↰ ':'↱ ';
+    $('gates').textContent=hint+(checkpoint===course.length-1?'Finish':'Gate '+(checkpoint+1)+' / '+course.length)+' · '+Math.round(Math.hypot(tx-x,tz-z))+' m';
   }
   if((mapClock-=dt)<=0||dt===0){
     $('place').textContent=(x<1350&&x>-370&&Math.abs(z-73-(x-1622)*Math.tan(theta))<50)?'Kartavya Path':placeName(x,z);
@@ -824,15 +887,75 @@ function animate(now){
   requestAnimationFrame(animate);
   if(!playing||panel.open||document.hidden)return;
   const dt=Math.min(.25,Math.max(0,(now-clock)/1000));clock=now;
+  daylight=T.MathUtils.damp(daylight,targetLight,4,dt);
+  if(Math.abs(daylight-targetLight)<.003)daylight=targetLight;
   for(let t=dt;t>1e-6&&!panel.open;t-=1/90)advance(Math.min(1/90,t));
   drawFrame(dt);
 }
 function resize(){
   camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
-  if(renderer)renderer.setSize(innerWidth,innerHeight);
-  else {canvas.width=innerWidth;canvas.height=innerHeight;}
+  const area=innerWidth*innerHeight;
+  const limit=[1280*720, touchScreen?1966080:3686400,3840*2160][quality];
+  const scale=Math.min(Math.sqrt(limit/area),[1,Math.min(touchScreen?1.5:2,devicePixelRatio||1),Math.max(devicePixelRatio||1,1.5)][quality]);
+  if(renderer){
+    renderer.setPixelRatio(scale);renderer.setSize(innerWidth,innerHeight);
+    renderer.shadowMap.enabled=quality!==0;
+  }else {canvas.width=Math.max(1,Math.round(innerWidth*scale));canvas.height=Math.max(1,Math.round(innerHeight*scale));}
   if(playing)drawFrame(0);
 }
+function lightIcon(){
+  $('light').querySelector('use').setAttribute('href',targetLight?'#moonIcon':'#sunIcon');
+  $('light').setAttribute('aria-label',targetLight?'Switch to blue hour':'Switch to daylight');
+}
+function switchLight(){
+  targetLight=1-targetLight;lightIcon();
+  flash(targetLight?'Daylight':'Blue hour',1.4);
+}
+function graphics(){
+  const choices=(labels,idx,kind)=>labels.map((l,k)=>'<button id="'+kind+k+'" aria-pressed="'+(k===idx)+'">'+l+'</button>').join('');
+  dialog('Graphics','<h3>Light</h3><div class="selections">'+choices(['Blue hour','Daylight'],targetLight,'sky')+'</div>'+
+    '<h3>Resolution</h3><div class="selections">'+choices(['Eco','High','Ultra'],quality,'q')+'</div>'+
+    '<p id="resolution"></p><button id="apply" class="primary action">'+(playing?'Resume ride':'Done')+'</button>');
+  const change=()=>{
+    for(let i=0;i<2;i++)$('sky'+i).setAttribute('aria-pressed',String(i===targetLight));
+    for(let i=0;i<3;i++)$('q'+i).setAttribute('aria-pressed',String(i===quality));
+    $('resolution').textContent=(softwareMode?'Software':'WebGL 2')+' · '+canvas.width+' × '+canvas.height+' px';
+  };
+  for(let i=0;i<3;i++)$('q'+i).onclick=()=>{quality=i;resize();change();};
+  for(let i=0;i<2;i++)$('sky'+i).onclick=()=>{
+    targetLight=daylight=i;lightIcon();change();if(playing)drawFrame(0);
+  };
+  $('apply').onclick=closePanel;change();
+}
+// Capture the live scene with the current camera. Re-render before reading
+// the WebGL framebuffer and restore the previous display even on failure.
+function photo(){
+  if(!playing)return;
+  const landscape=innerWidth>=innerHeight;
+  const w=landscape?3840:2160,h=landscape?2160:3840;
+  try{
+    camera.aspect=w/h;camera.updateProjectionMatrix();
+    if(renderer){renderer.setPixelRatio(1);renderer.setSize(w,h,false);}
+    else {canvas.width=w;canvas.height=h;}
+    drawFrame(0);
+    const print=document.createElement('canvas');print.width=w;print.height=h;
+    const ctx=print.getContext('2d');
+    ctx.drawImage(canvas,0,0);
+    ctx.font='500 26px sans-serif';ctx.fillStyle='rgba(10,20,27,.70)';
+    ctx.fillRect(0,h-68,w,68);ctx.fillStyle='#fff8ee';
+    ctx.fillText('RIDE DELHI   /   '+$('place').textContent,35,h-24);
+    ctx.textAlign='right';ctx.fillText('Map data © OpenStreetMap contributors',w-35,h-24);
+    print.toBlob(blob=>{
+      if(!blob)return flash('Image could not be saved');
+      const link=document.createElement('a'),url=URL.createObjectURL(blob);
+      link.href=url;link.download='Ride-Delhi-'+Date.now()+'.png';link.click();
+      setTimeout(()=>URL.revokeObjectURL(url),30000);
+      flash('4K photo ready',1.6);
+    },'image/png');
+  }catch{flash('Photo unavailable on this device');}
+  finally{resize();clock=performance.now();}
+}
+$('light').onclick=switchLight;$('graphics').onclick=graphics;lightIcon();
 window.addEventListener('resize',resize);
 resize();
 requestAnimationFrame(buildStep);

@@ -40,13 +40,13 @@ def main():
     data = open(os.path.join(GAME, "data.js"), encoding="utf-8").read()
     three = expose(open(THREE, encoding="utf-8").read())
     game = "\n".join((Path(GAME) / src).read_text(encoding="utf-8")
-                       for src in ("architecture.js", "rider.js", "streets.js", "rider2d.js", "software.js", "game.js"))
+                       for src in ("inner-circle.js", "light.js", "architecture.js", "rider.js", "streets.js", "rider2d.js", "software.js", "game.js"))
     html = (tpl.replace("<!--DATA-->", "<script>" + data + "</script>")
                .replace("<!--THREE-->", '<script type="module">' + three + "</script>")
                .replace("<!--GAME-->", '<script type="module">' + game + "</script>"))
     if "</script>" in game or "</script>" in three:
         raise SystemExit("a script contains a closing script tag")
-    for name in ("vista.webp", "jacaranda.webp", "sky.webp", "grass.webp", "asphalt.webp", "barlow.ttf"):
+    for name in ("vista.webp", "india-gate.webp", "paving.webp", "jacaranda.webp", "sky.webp", "grass.webp", "asphalt.webp", "barlow.ttf"):
         mime = "font/ttf" if name.endswith(".ttf") else "image/webp"
         payload = base64.b64encode((Path(GAME) / "art" / name).read_bytes()).decode("ascii")
         html = html.replace("art/" + name, f"data:{mime};base64,{payload}")

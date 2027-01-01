@@ -2,9 +2,11 @@
 
 **[Play Ride Delhi](https://yaduvanshikartik24-ship-it.github.io/central-delhi-blender/game/)** · [Map check](renders/check_map.png) · [Build report](data/process_report.json) · [Credits and licenses](CREDITS.md)
 
-Start at India Gate and explore the city by bicycle. In **Time Trial**, ride the 1.14 km course along Kartavya Path through seven gates. The clock starts on your first pedal stroke. Resetting to the previous checkpoint adds three seconds. The game saves your fastest ride on this device when browser storage is available.
+Start at India Gate in **Free Ride** or choose one of two routes in **Time Trial**. Sprint down 1.14 km of Kartavya Path through seven gates, or steer around 18 gates on the Inner Circle at Connaught Place. The [circuit](game/inner-circle.js) follows the mapped road around Central Park for just under 800 metres. The clock starts when you pedal. Resetting to the previous checkpoint adds three seconds. Each route has its own best time on this device when browser storage is available.
 
-[![Ride Delhi at India Gate, rendered in the software graphics mode](renders/ride.webp)](https://yaduvanshikartik24-ship-it.github.io/central-delhi-blender/game/)
+[![India Gate at blue hour in the WebGL game](renders/ride-evening.jpg)](https://yaduvanshikartik24-ship-it.github.io/central-delhi-blender/game/)
+
+The image shows the WebGL scene without the interface. Compare the same view in [daylight](renders/ride-day.jpg).
 
 ## Controls
 
@@ -15,12 +17,16 @@ Start at India Gate and explore the city by bicycle. In **Time Trial**, ride the
 | Pan and zoom | Drag and scroll |
 | Map | M. Choose India Gate, Connaught Place, Central Park, Red Fort or Raisina Hill |
 | Reset and pause | X and Escape |
-| Switch among three 3D cameras | C |
-| Fly in Free Ride and land | R and F. Use Space and Shift to change altitude |
+| Switch among three camera views | C |
+| Toggle daylight and blue hour | L |
+| Save a 4K PNG without the controls | K or Pause → Save 4K photo |
+| Fly in Free Ride and land with WebGL 2 | R and F. Use Space and Shift to change altitude |
 
 On a phone, hold the pedal and steering buttons together. The map and pause controls are at the top right.
 
-**Graphics.** WebGL 2 enables the articulated rider, moving traffic, textured architecture, dynamic shadows and free flight. If unavailable, a Canvas renderer draws the streets and cyclist in perspective using the same route, collision geometry and timing rules. It omits the extra cameras, traffic and flight. The menu is an illustration. The image above shows the Canvas view with the interface hidden.
+**Graphics.** Open **Graphics** before a ride or from the pause menu. High is the default. Use Eco to reduce resolution and turn off dynamic shadows, or Ultra to render up to 8.3 megapixels depending on your screen. The panel shows the current resolution. Try Blue hour to see the lamps along Kartavya Path and the floodlights at India Gate.
+
+WebGL 2 enables the articulated rider, textured architecture, moving traffic and free flight. If unavailable, the Canvas renderer uses a [Blender render of India Gate](game/bake_gate.py), simplified vehicles and perspective scenery. Both modes provide three cameras, lighting controls, the same course geometry and the same timing rules. The menu is an illustration.
 
 **Offline play.** Open a local copy of `game/index.html`. It contains Three.js, the map, textures, typeface and all game logic. No API keys or network requests are required for play. This browser edition uses simplified, level ground for cycling. The Blender model and game share map data, and each has its own geometry and lighting implementation.
 
