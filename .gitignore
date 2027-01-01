@@ -1,0 +1,15 @@
+# Made by the stages, not kept in the repository: large, or not ours to redistribute
+data/*
+!data/process_report.json
+!data/sun.json
+!data/assets/
+data/assets/*
+!data/assets/credits.json
+out/
+__pycache__/
+*.log
+
+# the 4K hero is split into border tiles while rendering; the combined image is 12 MB and ships in the zip only
+renders/final/*_tile*.png
+renders/final/hero_vista_final_4k.png
+renders/closeup/

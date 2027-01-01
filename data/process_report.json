@@ -1,0 +1,256 @@
+{
+ "building_types": [
+  "apartments",
+  "auditorium",
+  "bridge",
+  "bungalow",
+  "c_block",
+  "cathedral",
+  "church",
+  "civic",
+  "club",
+  "college",
+  "commercial",
+  "construction",
+  "detached",
+  "dormitory",
+  "fire_station",
+  "fort_walls",
+  "government",
+  "grandstand",
+  "greenhouse",
+  "gurdwara",
+  "hospital",
+  "hotel",
+  "house",
+  "hut",
+  "industrial",
+  "institutional",
+  "kindergarten",
+  "market",
+  "mosque",
+  "national bureau of plant genetic resources",
+  "office",
+  "outbuilding",
+  "parking",
+  "public",
+  "residential",
+  "retail",
+  "roof",
+  "ruins",
+  "school",
+  "semidetached_house",
+  "service",
+  "shed",
+  "sports_hall",
+  "stadium",
+  "temple",
+  "toilets",
+  "train_station",
+  "transportation",
+  "university",
+  "wall",
+  "water pump park",
+  "yes",
+  "yes;apartments"
+ ],
+ "landmarks": {
+  "connaught_place": {
+   "xy": [
+    633.7775041046743,
+    2013.714745543897
+   ],
+   "osm": "node 561299050",
+   "name": "Connaught Place"
+  },
+  "birla_mandir": {
+   "xy": [
+    -1362.2245693434495,
+    2122.527048423523
+   ],
+   "osm": "node 2833952243",
+   "name": "Lakshmi Narayan Temple"
+  },
+  "teen_murti": {
+   "xy": [
+    -1382.0386737717317,
+    -1198.486943249177
+   ],
+   "osm": "node 13288958165",
+   "name": "Teen Murti Bhavan"
+  },
+  "red_fort": {
+   "xy": [
+    2708.581654979568,
+    4539.920239521239
+   ],
+   "osm": "w264863907",
+   "name": "Red Fort"
+  },
+  "canopy": {
+   "xy": [
+    1782.8569345808116,
+    -83.78054734724132
+   ],
+   "osm": "w1024427218",
+   "name": "Netaji Subhash Chandra Bose's canopy"
+  },
+  "safdarjung_tomb": {
+   "xy": [
+    -227.8951412686829,
+    -2697.1535357679936
+   ],
+   "osm": "w103602249",
+   "name": "Safdarjung's Tomb"
+  },
+  "jama_masjid": {
+   "xy": [
+    2409.2909633108143,
+    4051.7777573711414
+   ],
+   "osm": "w360264006",
+   "name": "Jama Masjid"
+  },
+  "india_gate": {
+   "xy": [
+    1621.9554105855182,
+    -72.98686567969065
+   ],
+   "osm": "w361709652",
+   "name": "India Gate"
+  },
+  "rashtrapati_bhavan": {
+   "xy": [
+    -1312.5018659358725,
+    82.16548456598753
+   ],
+   "osm": "r5354966",
+   "name": "Rashtrapati Bhavan"
+  }
+ },
+ "buildings": 38930,
+ "buildings_inner_zone": 1443,
+ "buildings_outer": 37487,
+ "heights": {
+  "tagged": 435,
+  "levels": 2149,
+  "set_by_type_or_size": 4173,
+  "local_estimate": 9308,
+  "city_estimate": 22865,
+  "city_median_m": 13.600000000000001
+ },
+ "estimated_share": 0.8264320575391729,
+ "pitched_roofs": 0,
+ "roads": 36589,
+ "railways": 1163,
+ "water_polygons": 95,
+ "water_km2": 4.26248049756806,
+ "park_polygons": 1464,
+ "parks_km2": 28.65900591878782,
+ "trees": 69903,
+ "trees_osm": 1768,
+ "trees_canopy_inner": 25593,
+ "trees_canopy_outer": 42542,
+ "ground_bare_earth_m": [
+  195.0004177696103,
+  256.27402053116367
+ ],
+ "monuments": {
+  "Safdarjung's Tomb": {
+   "rule": "dome_center",
+   "xy": [
+    -224.7613189397915,
+    -2700.112999976421
+   ],
+   "height": 22.0,
+   "area": 936.2762970477679
+  },
+  "Gurudwara Bangla Sahib Sikh Temple": {
+   "rule": "gurdwara",
+   "xy": [
+    -372.5236695447593,
+    1409.3640513200198
+   ],
+   "height": 10.0,
+   "area": 1297.0802103726808
+  },
+  "\u0939\u0941\u092e\u093e\u092f\u0942\u0901 \u0915\u093e \u092e\u0915\u092c\u0930\u093e": {
+   "rule": "dome_center",
+   "xy": [
+    3691.7883478160256,
+    -2251.3834681178773
+   ],
+   "height": 3.0,
+   "area": 9395.570495711068
+  },
+  "Jama Masjid, New Delhi": {
+   "rule": "mosque_domes",
+   "xy": [
+    -268.97222028361386,
+    566.8517942171576
+   ],
+   "height": 12.0,
+   "area": 526.0245031425671
+  },
+  "Rashtrapati Bhavan": {
+   "rule": "rashtrapati_bhavan",
+   "xy": [
+    -1315.9155569699972,
+    91.67501495322044
+   ],
+   "height": 20.0,
+   "area": 16056.681081757648
+  },
+  "North Block": {
+   "rule": "secretariat",
+   "xy": [
+    -683.9726990581612,
+    173.00137732157313
+   ],
+   "height": 30.0,
+   "area": 24661.47980940118
+  },
+  "South Block": {
+   "rule": "secretariat",
+   "xy": [
+    -695.3876162327726,
+    -72.68465962158426
+   ],
+   "height": 30.0,
+   "area": 24872.599388848343
+  },
+  "Old Parliament House": {
+   "rule": "parliament",
+   "xy": [
+    -464.7860257880428,
+    394.8257604029933
+   ],
+   "height": 21.0,
+   "area": 18135.542536455996
+  },
+  "New Parliament House": {
+   "rule": "new_parliament",
+   "xy": [
+    -290.05540527216664,
+    386.8493703474364
+   ],
+   "height": 39.6,
+   "area": 9127.826389538805
+  },
+  "Red Fort": {
+   "rule": "fort_walls",
+   "xy": [
+    2757.1134221039947,
+    4609.111899816271
+   ],
+   "height": 18.0,
+   "area": 53837.13136154134
+  }
+ },
+ "bbox_m": [
+  -6161.345404387106,
+  -6162.114524464087,
+  6161.3454043857155,
+  6162.114524463693
+ ]
+}

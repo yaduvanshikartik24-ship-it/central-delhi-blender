@@ -1,0 +1,196 @@
+{
+ "sky": [
+  {
+   "slug": "kloofendal_48d_partly_cloudy_puresky",
+   "name": "Kloofendal 48d Partly Cloudy (Pure Sky)",
+   "authors": {
+    "Greg Zaal": "Original",
+    "Jarod Guest": "Sky edits"
+   },
+   "license": "CC0",
+   "url": "https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky"
+  }
+ ],
+ "tree": [
+  {
+   "slug": "jacaranda_tree",
+   "name": "Jacaranda Tree",
+   "authors": {
+    "Rob Tuytel": "guidance",
+    "Rico Cilliers": "All"
+   },
+   "license": "CC0",
+   "url": "https://polyhaven.com/a/jacaranda_tree"
+  }
+ ],
+ "textures": [
+  {
+   "slug": "red_sandstone_wall",
+   "name": "Red Sandstone Wall",
+   "authors": {
+    "Amal Kumar": "All"
+   },
+   "license": "CC0",
+   "url": "https://polyhaven.com/a/red_sandstone_wall",
+   "file": "red_sandstone_wall_2k.jpg"
+  },
+  {
+   "slug": "large_sandstone_blocks",
+   "name": "Large Sandstone Blocks",
+   "authors": {
+    "Rob Tuytel": "All"
+   },
+   "license": "CC0",
+   "url": "https://polyhaven.com/a/large_sandstone_blocks",
+   "file": "large_sandstone_blocks_2k.jpg"
+  },
+  {
+   "slug": "white_sandstone_blocks_02",
+   "name": "White Sandstone Blocks 02",
+   "authors": {
+    "Rob Tuytel": "All"
+   },
+   "license": "CC0",
+   "url": "https://polyhaven.com/a/white_sandstone_blocks_02",
+   "file": "white_sandstone_blocks_02_2k.jpg"
+  },
+  {
+   "slug": "clay_roof_tiles_02",
+   "name": "Clay Roof Tiles 02",
+   "authors": {
+    "Amal Kumar": "All"
+   },
+   "license": "CC0",
+   "url": "https://polyhaven.com/a/clay_roof_tiles_02",
+   "file": "clay_roof_tiles_02_2k.jpg"
+  },
+  {
+   "slug": "painted_plaster_wall",
+   "name": "Painted Plaster Wall",
+   "authors": {
+    "Amal Kumar": "All"
+   },
+   "license": "CC0",
+   "url": "https://polyhaven.com/a/painted_plaster_wall",
+   "file": "painted_plaster_wall_2k.jpg"
+  },
+  {
+   "slug": "plaster_brick_01",
+   "name": "Plaster Brick 01",
+   "authors": {
+    "Rob Tuytel": "All"
+   },
+   "license": "CC0",
+   "url": "https://polyhaven.com/a/plaster_brick_01",
+   "file": "plaster_brick_01_2k.jpg"
+  },
+  {
+   "slug": "brick_wall_001",
+   "name": "Brick Wall 001",
+   "authors": {
+    "Rob Tuytel": "Processing",
+    "Dimitrios Savva": "Photography"
+   },
+   "license": "CC0",
+   "url": "https://polyhaven.com/a/brick_wall_001",
+   "file": "brick_wall_001_2k.jpg"
+  },
+  {
+   "slug": "brushed_concrete",
+   "name": "Brushed Concrete ",
+   "authors": {
+    "Dario Barresi": "Processing",
+    "Dimitrios Savva": "Photography"
+   },
+   "license": "CC0",
+   "url": "https://polyhaven.com/a/brushed_concrete",
+   "file": "brushed_concrete_2k.jpg"
+  },
+  {
+   "slug": "asphalt_02",
+   "name": "Asphalt 02",
+   "authors": {
+    "Rob Tuytel": "All"
+   },
+   "license": "CC0",
+   "url": "https://polyhaven.com/a/asphalt_02",
+   "file": "asphalt_02_2k.jpg"
+  },
+  {
+   "slug": "grass_ground",
+   "name": "Grass Ground",
+   "authors": {
+    "Charlotte Baglioni": "All"
+   },
+   "license": "CC0",
+   "url": "https://polyhaven.com/a/grass_ground",
+   "file": "grass_ground_2k.jpg"
+  },
+  {
+   "slug": "park_dirt",
+   "name": "Park Dirt",
+   "authors": {
+    "Christopher Melani": "All"
+   },
+   "license": "CC0",
+   "url": "https://polyhaven.com/a/park_dirt",
+   "file": "park_dirt_2k.jpg"
+  },
+  {
+   "slug": "marble_01",
+   "name": "Marble 01",
+   "authors": {
+    "Rob Tuytel": "All"
+   },
+   "license": "CC0",
+   "url": "https://polyhaven.com/a/marble_01",
+   "file": "marble_01_2k.jpg"
+  },
+  {
+   "slug": "rectangular_paving",
+   "name": "Rectangular Paving",
+   "authors": {
+    "Dimitrios Savva": "All"
+   },
+   "license": "CC0",
+   "url": "https://polyhaven.com/a/rectangular_paving",
+   "file": "rectangular_paving_2k.jpg"
+  },
+  {
+   "slug": "metal_plate",
+   "name": "Metal Plate",
+   "authors": {
+    "Rob Tuytel": "All"
+   },
+   "license": "CC0",
+   "url": "https://polyhaven.com/a/metal_plate",
+   "file": "metal_plate_2k.jpg"
+  }
+ ],
+ "street_props": [
+  {
+   "slug": "street_lamp_01",
+   "name": "Street Lamp 01",
+   "authors": {
+    "Josh Dean": "All"
+   },
+   "license": "CC0",
+   "url": "https://polyhaven.com/model/street_lamp_01"
+  },
+  {
+   "slug": "street_lamp_02",
+   "name": "Street Lamp 02",
+   "authors": {
+    "Josh Dean": "All"
+   },
+   "license": "CC0",
+   "url": "https://polyhaven.com/model/street_lamp_02"
+  }
+ ],
+ "lettering": {
+  "font": "Cinzel",
+  "author": "Natanael Gama",
+  "license": "SIL Open Font License 1.1",
+  "url": "https://fonts.google.com/specimen/Cinzel"
+ }
+}

@@ -1,0 +1,361 @@
+{
+ "place": "Central Delhi",
+ "anchor": {
+  "lat": 28.6136,
+  "lon": 77.2129,
+  "note": "Midpoint of Kartavya Path (the Central Vista) between India Gate (OSM: 28.6130 N, 77.2295 E) and Rashtrapati Bhavan (28.6144 N, 77.1994 E). 1 Blender unit = 1 m, Z up, everything is measured in meters from the anchor (x = east, y = north)."
+ },
+ "bbox": {
+  "west": 77.1499,
+  "south": 28.558,
+  "east": 77.2759,
+  "north": 28.6692
+ },
+ "bbox_note": "About 12.3 km square, sized for the horizon: it reaches Old Delhi (Red Fort, Jama Masjid) in the north, Humayun's Tomb and Nizamuddin in the south-east, the Yamuna in the east and Karol Bagh in the west.",
+ "source_region": {
+  "name": "Geofabrik India :: Northern Zone (smallest Geofabrik region that contains the box)",
+  "url": "https://download.geofabrik.de/asia/india/northern-zone/northern-zone-latest.osm.pbf"
+ },
+ "inner_radius_m": 1500,
+ "extra_detail_zones": [
+  {
+   "name": "Connaught Place",
+   "lat": 28.6305,
+   "lon": 77.2245,
+   "radius_m": 900
+  }
+ ],
+ "tile_size_m": 500,
+ "heights": {
+  "levels_floor_m": 3.2,
+  "parapet_m": 0.6,
+  "small_area_m2": 70,
+  "small_height_m": 4.5,
+  "local_radius_m": 600,
+  "local_min_known": 30,
+  "jitter": [
+   0.8,
+   1.3
+  ],
+  "by_type": {
+   "house": 6.5,
+   "bungalow": 6.5,
+   "detached": 6.5,
+   "semidetached_house": 6.5,
+   "terrace": 7.5,
+   "apartments": 12.0,
+   "residential": 9.0,
+   "dormitory": 12.0,
+   "hotel": 24.0,
+   "garage": 3.0,
+   "garages": 3.0,
+   "shed": 2.8,
+   "hut": 2.8,
+   "toilets": 2.5,
+   "ruins": 3.0,
+   "cabin": 2.8,
+   "commercial": 14.0,
+   "retail": 9.0,
+   "office": 15.0,
+   "government": 15.0,
+   "public": 12.0,
+   "school": 9.0,
+   "university": 12.0,
+   "hospital": 12.0,
+   "industrial": 8.0,
+   "warehouse": 8.0,
+   "mosque": 9.0,
+   "temple": 9.0,
+   "church": 12.0,
+   "cathedral": 15.0,
+   "monument": 12.0,
+   "fort_walls": 18.0,
+   "train_station": 12.0,
+   "transportation": 8.0,
+   "farm": 5.0,
+   "roof": 3.0,
+   "carport": 2.8
+  }
+ },
+ "roofs": {
+  "pitch_deg": 22,
+  "pitched_share_by_type": {
+   "house": 0.5,
+   "bungalow": 0.5,
+   "detached": 0.5,
+   "semidetached_house": 0.5,
+   "terrace": 0.35,
+   "default": 0.12
+  },
+  "flat_max_height_m": 12.5,
+  "max_rise_m": 4.5,
+  "max_pitched_area_m2": 1500
+ },
+ "monuments": {
+  "note": "Buildings the map knows are monuments. They get plain stone, no ordinary windows, real arches and domes so they read on the skyline. Name is matched case-insensitively as a substring of any of name / name:en / alt_name / official_name / wikidata label.",
+  "rules": [
+   {
+    "match": [
+     "India Gate"
+    ],
+    "builder": "india_gate"
+   },
+   {
+    "match": [
+     "Rashtrapati Bhavan",
+     "Rashtrapati Bhawan",
+     "Viceroy's House"
+    ],
+    "builder": "rashtrapati_bhavan",
+    "stone": "buff"
+   },
+   {
+    "match": [
+     "Parliament House",
+     "Sansad Bhavan",
+     "Sansadiya Bhavan"
+    ],
+    "builder": "parliament",
+    "stone": "buff"
+   },
+   {
+    "match": [
+     "New Parliament",
+     "New Sansad Bhavan"
+    ],
+    "builder": "new_parliament",
+    "stone": "buff_tri"
+   },
+   {
+    "match": [
+     "North Block"
+    ],
+    "builder": "secretariat",
+    "stone": "buff"
+   },
+   {
+    "match": [
+     "South Block"
+    ],
+    "builder": "secretariat",
+    "stone": "buff"
+   },
+   {
+    "match": [
+     "Gurudwara Bangla Sahib",
+     "Bangla Sahib"
+    ],
+    "builder": "gurdwara",
+    "stone": "white"
+   },
+   {
+    "match": [
+     "Jama Masjid"
+    ],
+    "builder": "mosque_domes",
+    "stone": "red"
+   },
+   {
+    "match": [
+     "Humayun"
+    ],
+    "builder": "dome_center",
+    "stone": "red"
+   },
+   {
+    "match": [
+     "Safdarjung"
+    ],
+    "builder": "dome_center",
+    "stone": "red"
+   },
+   {
+    "match": [
+     "Birla Mandir",
+     "Lakshmi Narayan"
+    ],
+    "builder": "temple_domes",
+    "stone": "buff"
+   },
+   {
+    "match": [
+     "Sacred Heart"
+    ],
+    "builder": "cathedral",
+    "stone": "buff"
+   },
+   {
+    "match": [
+     "Jantar Mantar"
+    ],
+    "builder": "stone_plain",
+    "stone": "red"
+   },
+   {
+    "match": [
+     "Teen Murti"
+    ],
+    "builder": "stone_arches",
+    "stone": "white"
+   },
+   {
+    "match": [
+     "National Museum"
+    ],
+    "builder": "stone_arches",
+    "stone": "buff"
+   },
+   {
+    "match": [
+     "National Archives"
+    ],
+    "builder": "stone_arches",
+    "stone": "red"
+   },
+   {
+    "match": [
+     "Lal Qila",
+     "Red Fort"
+    ],
+    "builder": "fort_walls",
+    "stone": "red"
+   },
+   {
+    "match": [
+     "Purana Qila"
+    ],
+    "builder": "fort_walls",
+    "stone": "red"
+   },
+   {
+    "match": [
+     "Jama Masjid of Delhi"
+    ],
+    "builder": "mosque_domes",
+    "stone": "red"
+   }
+  ]
+ },
+ "imagery": {
+  "provider": "Esri World Imagery",
+  "attribution": "Imagery Esri, Vantor, Earthstar Geographics, GIS User Community. Shown for teaching, not for sale.",
+  "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+  "layers": [
+   {
+    "name": "inner",
+    "zoom": 18,
+    "x_range_m": [
+     -1800,
+     2400
+    ],
+    "y_range_m": [
+     -1800,
+     2900
+    ],
+    "note": "sharp layer, 0.52 m per pixel, a rectangle that covers both detail zones: the Central Vista (incl. the lawns east of India Gate) and Connaught Place"
+   },
+   {
+    "name": "medium",
+    "zoom": 16,
+    "x_range_m": [
+     -6150,
+     6150
+    ],
+    "y_range_m": [
+     -6150,
+     6150
+    ],
+    "note": "medium layer over the whole box, 2.1 m per pixel"
+   },
+   {
+    "name": "coarse",
+    "zoom": 13,
+    "x_range_m": [
+     -30000,
+     30000
+    ],
+    "y_range_m": [
+     -30000,
+     30000
+    ],
+    "note": "coarse layer to the horizon, 17 m per pixel over 60 km"
+   }
+  ]
+ },
+ "elevation": {
+  "provider": "OpenTopoData (NASA SRTM 30 m)",
+  "url": "https://api.opentopodata.org/v1/srtm30m",
+  "grid_spacing_m": 60,
+  "bare_earth_window_m": 150,
+  "smooth_sigma_m": 45
+ },
+ "cameras": {
+  "note": "x/y are meters from the anchor (east/north), z is meters above the anchor ground. lens in mm on a 36 mm sensor.",
+  "hero_vista": {
+   "x": 2050,
+   "y": -600,
+   "z": 340,
+   "target": [
+    1200,
+    30,
+    10
+   ],
+   "lens": 32,
+   "fstop": null,
+   "note": "over the lawns east-south-east of India Gate, looking west-north-west along the Vista: the gate right of centre, Rashtrapati Bhavan's dome on the left"
+  },
+  "india_gate": {
+   "x": 1870,
+   "y": -330,
+   "z": 75,
+   "target": [
+    1622,
+    -73,
+    22
+   ],
+   "lens": 50,
+   "fstop": 8
+  },
+  "raisina_hill": {
+   "x": 1000,
+   "y": 420,
+   "z": 180,
+   "target": [
+    -1100,
+    80,
+    40
+   ],
+   "lens": 40,
+   "fstop": 11
+  },
+  "connaught_place": {
+   "x": 250,
+   "y": 1350,
+   "z": 650,
+   "target": [
+    640,
+    2010,
+    0
+   ],
+   "lens": 35,
+   "fstop": null
+  },
+  "parliament": {
+   "x": 520,
+   "y": -320,
+   "z": 260,
+   "target": [
+    -420,
+    400,
+    20
+   ],
+   "lens": 40,
+   "fstop": null
+  }
+ },
+ "sun": {
+  "azimuth_deg": 165.0,
+  "elevation_deg": 26.0,
+  "note": "measured from India Gate's shadow in the photo (see sun.py and renders/sun_check.jpg)"
+ }
+}

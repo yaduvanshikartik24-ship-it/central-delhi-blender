@@ -1,0 +1,11 @@
+{
+ "azimuth_deg": 165.0,
+ "elevation_deg": 26.0,
+ "shadow_azimuth_deg": 22.4,
+ "buildings_used": 69,
+ "agree_within_25deg": 0.2028985507246377,
+ "median_shadow_ratio": 3.2530832498775246,
+ "note": "read from the shadow of India Gate (42 m high, shadow about 100 m long towards NNW) in the Esri imagery: a winter-morning sun from the SSE. The automatic estimate over many buildings is kept for reference; it was noisy because roads and trees are dark too.",
+ "automatic_estimate_azimuth_deg": 202.4,
+ "automatic_estimate_elevation_deg": 17.1
+}
