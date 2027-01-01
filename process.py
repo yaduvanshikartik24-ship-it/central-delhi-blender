@@ -101,8 +101,8 @@ def relation_polygons(rings, roles, clip_box):
     inners = [ring_xy(r) for r, role in zip(rings, roles) if role == "inner"]
     out = []
     try:
-        outs = list(polygonize([LineString(r) for r in outers if len(r) >= 3]))
-        ins = list(polygonize([LineString(r) for r in inners if len(r) >= 3])) if inners else []
+        outs = list(polygonize([LineString(r) for r in outers if len(r) >= 2]))
+        ins = list(polygonize([LineString(r) for r in inners if len(r) >= 2])) if inners else []
         for o in outs:
             p = o
             for i in ins:
@@ -390,7 +390,7 @@ def main():
         # some monuments (Rashtrapati Bhavan) are mapped that way
         if "building:part" in tags and "building" not in tags and "_roles" not in tags:
             continue
-        if tags.get("location") == "underground" or parse_num(tags.get("layer") or 0) < 0 or parse_num(tags.get("building:levels")) == 0:
+        if tags.get("location") == "underground" or (parse_num(tags.get("layer")) or 0) < 0 or parse_num(tags.get("building:levels")) == 0:
             continue
         if "_roles" in tags:
             for p in relation_polygons(rings, tags["_roles"], clip_box):
@@ -635,8 +635,8 @@ def main():
         elif "tunnel" in tags:
             layer = -1.0
         else:
-            layer = float(tags.get("layer", 0)) if parse_num(tags.get("layer")) is not None else 0.0
-        rd_pts.append(xy[:-1].astype(np.float32) if np.allclose(xy[0], xy[-1]) else xy.astype(np.float32))
+            layer = parse_num(tags.get("layer")) or 0.0
+        rd_pts.append(xy.astype(np.float32))
         rd_end.append(rd_end[-1] + len(rd_pts[-1]))
         rd_attr.append((w, ROAD_CLASS[tags["highway"]], layer))
     railways = lines_of("railways", lambda t: t.get("railway") in ("rail", "light_rail", "subway", "tram"))
@@ -752,6 +752,15 @@ def main():
         if water:
             wi = STRtree(water)
             bad[wi.query(pts_geom, predicate="intersects")[0]] = True
+        # At coarse resolution a six-metre raster mask can miss entire lanes.
+        if roads:
+            lines = [LineString(xy) for tags, xy in roads]
+            widths = np.array([ROAD_WIDTH[tags["highway"]] for tags, xy in roads])
+            road_index = STRtree(lines)
+            near, ids = road_index.query(pts_geom, predicate="dwithin", distance=widths.max()/2)
+            from shapely import distance
+            overlap = distance(pts_geom[near], road_index.geometries[ids]) < widths[ids]/2
+            bad[near[overlap]] = True
         t_xy, t_kind, t_size = t_xy[~bad], t_kind[~bad], t_size[~bad]
     t_gz = ground_z(t_xy[:, 0], t_xy[:, 1]) if len(t_xy) else np.zeros(0)
     log(f"trees total: {len(t_xy)} (osm {(t_kind==0).sum()}, inner canopy {(t_kind==1).sum()}, outer canopy {(t_kind==2).sum()})")
@@ -823,6 +832,8 @@ def main():
         "heights": {"tagged": int((source == 1).sum()), "levels": int((source == 2).sum()), "set_by_type_or_size": int((source == 3).sum()),
                     "local_estimate": int((source == 4).sum()), "city_estimate": int((source == 5).sum()), "city_median_m": city_med},
         "estimated_share": float(((source >= 4).sum()) / max(nb, 1)),
+        "inferred_including_defaults": float((source >= 3).sum() / max(nb, 1)),
+        "elevation_source": dem["provider"],
         "pitched_roofs": int(n_pitch), "roads": len(roads), "railways": len(railways), "water_polygons": len(water),
         "water_km2": sum(p.area for p in water) / 1e6, "park_polygons": len(parks), "parks_km2": sum(p.area for p in parks) / 1e6,
         "trees": int(len(t_xy)), "trees_osm": int((t_kind == 0).sum()), "trees_canopy_inner": int((t_kind == 1).sum()),

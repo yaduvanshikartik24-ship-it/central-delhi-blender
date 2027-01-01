@@ -140,19 +140,21 @@
   "city_median_m": 13.600000000000001
  },
  "estimated_share": 0.8264320575391729,
+ "inferred_including_defaults": 0.9336244541484716,
+ "elevation_source": "Mapzen Terrain Tiles / SRTM N28E077.HGT.GZ",
  "pitched_roofs": 186,
- "roads": 36589,
+ "roads": 36591,
  "railways": 1163,
  "water_polygons": 95,
  "water_km2": 4.26248049756806,
  "park_polygons": 1464,
  "parks_km2": 28.65900591878782,
- "trees": 69903,
- "trees_osm": 1768,
- "trees_canopy_inner": 25593,
- "trees_canopy_outer": 42542,
+ "trees": 58572,
+ "trees_osm": 1625,
+ "trees_canopy_inner": 21355,
+ "trees_canopy_outer": 35592,
  "ground_bare_earth_m": [
-  195.0004177696103,
+  195.00042051262741,
   256.27402053116367
  ],
  "monuments": {

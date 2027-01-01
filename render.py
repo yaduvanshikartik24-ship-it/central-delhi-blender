@@ -159,8 +159,25 @@ scene.cycles.adaptive_threshold = 0.02 if SAMPLES >= 128 else 0.05
 # the denoiser needs room for the whole frame: feed it colour only and use the fast kernel
 scene.cycles.denoising_input_passes = "RGB"
 scene.cycles.denoising_prefilter = "FAST"
-scene.cycles.denoising_quality = "BALANCED"
+if hasattr(scene.cycles, "denoising_quality"):
+    scene.cycles.denoising_quality = "BALANCED"
+import _cycles
+if not getattr(_cycles, "with_openimagedenoise", False):
+    scene.cycles.use_denoising = False
 scene.render.use_persistent_data = False
+# Constrain texture memory for machines with limited RAM. Leave the saved
+# .blend and the original source textures untouched.
+limit = int(arg("--texture-limit", "0"))
+if limit:
+    scene.render.use_simplify = True
+    scene.cycles.texture_limit_render = str(limit)
+    for image in bpy.data.images:
+        if image.source != 'FILE' or not image.users or image.name not in ("inner.jpg", "medium.jpg","coarse.jpg"):
+            continue
+        w, h = image.size
+        if max(w, h) > limit:
+            scale = limit / max(w, h)
+            image.scale(max(1, round(w*scale)), max(1, round(h*scale)))
 TILES = ARGS[ARGS.index("--tiles") + 1:ARGS.index("--tiles") + 3] if "--tiles" in ARGS else ["1", "1"]
 if TILES != ["1", "1"]:
     tx, ty = int(TILES[0]), int(TILES[1])

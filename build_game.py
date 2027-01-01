@@ -4,6 +4,8 @@ three.js + the game code, all inlined (no network needed once the page is open).
     python3 -I export_game_data.py && python3 -I build_game.py
 """
 import os
+import base64
+from pathlib import Path
 import re
 import sys
 
@@ -37,15 +39,23 @@ def main():
     tpl = open(os.path.join(GAME, "template.html"), encoding="utf-8").read()
     data = open(os.path.join(GAME, "data.js"), encoding="utf-8").read()
     three = expose(open(THREE, encoding="utf-8").read())
-    game = open(os.path.join(GAME, "game.js"), encoding="utf-8").read()
+    game = "\n".join((Path(GAME) / src).read_text(encoding="utf-8")
+                       for src in ("rider.js", "streets.js", "rider2d.js", "software.js", "game.js"))
     html = (tpl.replace("<!--DATA-->", "<script>" + data + "</script>")
                .replace("<!--THREE-->", '<script type="module">' + three + "</script>")
                .replace("<!--GAME-->", '<script type="module">' + game + "</script>"))
     if "</script>" in game or "</script>" in three:
         raise SystemExit("a script contains a closing script tag")
+    for name in ("vista.webp", "jacaranda.webp", "sky.webp", "grass.webp", "asphalt.webp", "barlow.ttf"):
+        mime = "font/ttf" if name.endswith(".ttf") else "image/webp"
+        payload = base64.b64encode((Path(GAME) / "art" / name).read_bytes()).decode("ascii")
+        html = html.replace("art/" + name, f"data:{mime};base64,{payload}")
+    licenses = "\n".join((Path(GAME) / file).read_text(encoding="utf-8")
+                          for file in ("art/Barlow-OFL.txt", "vendor/THREE-LICENSE.txt"))
+    html = html.replace("</body>", '<pre hidden>' + licenses + '</pre>\n</body>')
     out = os.path.join(GAME, "index.html")
     open(out, "w", encoding="utf-8").write(html)
-    print(f"wrote {out}: {len(html) / 1e6:.2f} MB (three.js r160 MIT, MIT licensed, inlined)")
+    print(f"wrote {out}: {len(html) / 1e6:.2f} MB (three.js r160 MIT, inlined)")
 
 
 if __name__ == "__main__":

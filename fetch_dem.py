@@ -3,7 +3,9 @@
 Out: data/dem.json  {"spacing_m":..., "x0":..., "y0":..., "nx":..., "ny":..., "z": [[...]], ...}
 Responses are cached per request so the stage can resume after the daily limit or a timeout.
 """
+import gzip
 import json
+import re
 import os
 import sys
 import time
@@ -24,6 +26,31 @@ def main():
     xs = [xmin - pad + i * step for i in range(int((xmax - xmin + 2 * pad) / step) + 1)]
     ys = [ymin - pad + j * step for j in range(int((ymax - ymin + 2 * pad) / step) + 1)]
     points = [(x, y) for y in ys for x in xs]
+    if "--hgt" in sys.argv:
+        # Read the same one-arcsecond source locally instead of hundreds of API calls.
+        import numpy as np
+        from scipy.ndimage import map_coordinates
+        path = sys.argv[sys.argv.index("--hgt") + 1]
+        tile = os.path.basename(path).upper()
+        match = re.fullmatch(r"([NS])(\d{2})([EW])(\d{3})[.]HGT([.]GZ)?", tile)
+        if not match:
+            raise ValueError("Expected a tile name like N28E077.hgt.gz")
+        ns, lat, ew, lon, gz = match.groups()
+        south = int(lat) * (1 if ns == "N" else -1)
+        west = int(lon) * (1 if ew == "E" else -1)
+        with (gzip.open if gz else open)(path, "rb") as stream:
+            raw = np.frombuffer(stream.read(), dtype=">i2").reshape(3601, 3601)
+        coords = np.array([common.to_latlon(x, y) for x, y in points]).round(5)
+        indices = np.vstack((south + 1 - coords[:, 0], coords[:, 1] - west)) * 3600
+        if indices.min() < 0 or indices.max() > 3600:
+            raise ValueError("Tile does not cover the configured region and padding")
+        a, b = np.floor(indices.min(axis=1)).astype(int)
+        c, d = np.ceil(indices.max(axis=1)).astype(int)
+        if np.any(raw[a:c+1, b:d+1] == -32768):
+            raise ValueError("Missing elevations in the input tile")
+        z = map_coordinates(raw, indices, order=1).reshape(len(ys), len(xs))
+        save_grid(xs, ys, step, z.tolist(), "Mapzen Terrain Tiles / SRTM " + tile)
+        return
     cache = os.path.join(common.CACHE, "dem")
     os.makedirs(cache, exist_ok=True)
     z = [None] * len(points)
@@ -58,7 +85,13 @@ def main():
         for j, r in enumerate(doc["results"]):
             z[bi * batch + j] = r["elevation"]
     grid = [[z[j * len(xs) + i] for i in range(len(xs))] for j in range(len(ys))]
-    out = {"provider": "NASA SRTM 30 m via OpenTopoData", "spacing_m": step, "x0": xs[0], "y0": ys[0],
+    save_grid(xs, ys, step, grid, "NASA SRTM 30 m via OpenTopoData")
+
+
+def save_grid(xs, ys, step, grid, provider):
+    if any(v is None for row in grid for v in row):
+        raise ValueError("Incomplete elevation grid")
+    out = {"provider": provider, "spacing_m": step, "x0": xs[0], "y0": ys[0],
            "nx": len(xs), "ny": len(ys), "z": grid}
     json.dump(out, open(os.path.join(common.DATA, "dem.json"), "w"))
     vals = [v for row in grid for v in row if v is not None]

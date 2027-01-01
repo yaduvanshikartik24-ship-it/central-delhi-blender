@@ -1,8 +1,6 @@
-# NOTES - Central Delhi in Blender
+# Central Delhi build notes
 
-Pipeline copied stage by stage from the Gizmo Labs guide "Build any city in 3D with Claude Code
-and Blender" (https://gizmo-labs.com/guides/claude-code-blender-city/), applied to Central Delhi.
-Read this first in a new session, then `make all` to rebuild.
+[README.md](README.md) covers the latest build and controls. The portable scene and web game can be rebuilt offline. The notes below record the earlier build environment and troubleshooting history.
 
 ## Where things are
 

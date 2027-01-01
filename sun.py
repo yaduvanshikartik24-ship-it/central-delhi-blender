@@ -36,10 +36,7 @@ def main():
     print(f"{len(cands)} buildings with a known height >= 15 m in the sharp layer")
     dirs, ratios, diag = [], [], None
     from matplotlib.path import Path  # noqa: E402
-    yy, xx = np.mgrid[0:H, 0:W]
-    X = x0 + (xx + 0.5) * mpp
-    Y = y0 - (yy + 0.5) * mpp
-    del xx, yy
+    # Construct coordinates only for sampled buildings.
     for i in cands:
         rs = by_bld.get(i, [])
         if not rs:
@@ -52,7 +49,8 @@ def main():
         if px - half < 0 or py - half < 0 or px + half >= W or py + half >= H:
             continue
         sub = lum[py - half:py + half, px - half:px + half]
-        sx, sy = X[py - half:py + half, px - half:px + half], Y[py - half:py + half, px - half:px + half]
+        yy, xx = np.mgrid[py-half:py+half, px-half:px+half]
+        sx, sy = x0 + xx * mpp, y0 - yy * mpp
         inside = Path(ext).contains_points(np.column_stack([sx.ravel(), sy.ravel()])).reshape(sub.shape)
         inside = ndimage.binary_dilation(inside, iterations=max(1, int(1.5 / mpp)))
         ring_mean = float(np.median(sub[~inside]))
@@ -85,27 +83,28 @@ def main():
            "buildings_used": int(len(dirs)), "agree_within_25deg": float((dev < 25).mean()), "median_shadow_ratio": ratio,
            "note": "measured from the shadows of buildings with a known height in the Esri imagery of the sharp layer"}
     # Cross-check on a single known object: India Gate is 42 m high and its shadow in the photo
-    # runs about 100 m towards the north-north-west (diagnostic crop below), i.e. a winter-morning
+    # runs about 86 m towards the north-north-west (diagnostic crop below), i.e. a winter-morning
     # sun from the south-south-east. The automatic estimate over many buildings was noisy
     # (dark roads and trees), so the reading from the gate is what the scene uses.
     lm = json.loads(str(L["landmarks"])) if "landmarks" in L else {}
     if "india_gate" in lm:
         gx, gy = lm["india_gate"]["xy"]
         gpx, gpy = int((gx - x0) / mpp), int((y0 - gy) / mpp)
-        half = int(60 / mpp)
+        half = int(110 / mpp)
         crop = Image.fromarray(np.clip(np.stack([lum] * 3, axis=-1), 0, 255).astype(np.uint8)) if False else None
         big = Image.open(os.path.join(common.DATA, "imagery", "inner.jpg")).convert("RGB")
         zoom = big.crop((gpx - half, gpy - half, gpx + half, gpy + half)).resize((800, 800), Image.LANCZOS)
         d = ImageDraw.Draw(zoom)
         d.line([(400 - 20, 400), (400 + 20, 400)], fill=(255, 0, 0), width=2)
         d.line([(400, 400 - 20), (400, 400 + 20)], fill=(255, 0, 0), width=2)
-        d.text((8, 8), "India Gate, 120 m across, N up: shadow runs towards NNW", fill=(255, 255, 0))
+        d.text((8, 8), "India Gate, 220 m across, N up: shadow runs towards NNW", fill=(255, 255, 0))
         zoom.save(os.path.join(common.RENDERS, "sun_check.jpg"), quality=90)
     out["automatic_estimate_azimuth_deg"] = out["azimuth_deg"]
     out["automatic_estimate_elevation_deg"] = out["elevation_deg"]
-    out["azimuth_deg"] = 165.0
-    out["elevation_deg"] = 26.0
-    out["note"] = ("read from the shadow of India Gate (42 m high, shadow about 100 m long towards NNW) in the Esri "
+    out.update({key: common.CONFIG["sun"][key] for key in ("azimuth_deg", "elevation_deg")})
+    out["automatic_shadow_azimuth_deg"] = out["shadow_azimuth_deg"]
+    out["shadow_azimuth_deg"] = (out["azimuth_deg"] + 180) % 360
+    out["note"] = ("read from the shadow of India Gate (42 m high, shadow about 86 m long towards NNW) in the Esri "
                    "imagery: a winter-morning sun from the SSE. The automatic estimate over many buildings is kept "
                    "for reference; it was noisy because roads and trees are dark too.")
     json.dump(out, open(os.path.join(common.DATA, "sun.json"), "w"), indent=1)
@@ -119,8 +118,8 @@ def main():
         d = ImageDraw.Draw(im)
         d.line([(half, half), (half + 60 * np.cos(mean_ang), half - 60 * np.sin(mean_ang))], fill=(255, 255, 0), width=3)
         im = im.resize((im.width * 2, im.height * 2), Image.NEAREST)
-        im.save(os.path.join(common.RENDERS, "sun_check.jpg"), quality=88)
-        print("diagnostic crop written to renders/sun_check.jpg")
+        im.save(os.path.join(common.RENDERS, "sun_estimate.jpg"), quality=88)
+        print("automatic estimate written to renders/sun_estimate.jpg")
 
 
 if __name__ == "__main__":

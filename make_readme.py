@@ -2,7 +2,7 @@
 credits and the guide's credits structure. Keeps the numbers honest: everything comes from the
 files the stages wrote.
 
-    python3 -I make_readme.py [--out README.md]
+    python3 -I make_readme.py [--out out/README.md]
 """
 import json
 import os
@@ -13,6 +13,7 @@ import common  # noqa: E402
 
 
 def main(out):
+    os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     rep = json.load(open(os.path.join(common.DATA, "process_report.json")))
     credits = json.load(open(os.path.join(common.DATA, "assets", "credits.json")))
     sun = json.load(open(os.path.join(common.DATA, "sun.json"))) if os.path.exists(os.path.join(common.DATA, "sun.json")) else {}
@@ -174,4 +175,4 @@ Guide Gizmo Labs, *Build any city in 3D with Claude Code and Blender* (https://g
 
 
 if __name__ == "__main__":
-    main(sys.argv[sys.argv.index("--out") + 1] if "--out" in sys.argv else os.path.join(common.ROOT, "README.md"))
+    main(sys.argv[sys.argv.index("--out") + 1] if "--out" in sys.argv else os.path.join(common.ROOT, "out", "README.md"))

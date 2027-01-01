@@ -1,0 +1,7 @@
+# Python 3.12, outside Blender. Blender provides bpy, mathutils and its own NumPy.
+numpy>=1.26
+scipy>=1.11
+shapely>=2.0
+osmium>=4
+Pillow>=10
+requests>=2.31

@@ -21,7 +21,7 @@ TEXTURES = ["red_sandstone_wall", "large_sandstone_blocks", "white_sandstone_blo
             "painted_plaster_wall", "plaster_brick_01", "brick_wall_001", "brushed_concrete", "asphalt_02",
             "grass_ground", "park_dirt", "marble_01", "rectangular_paving", "metal_plate"]
 FONT_URL = "https://fonts.gstatic.com/l/font?kit=8vIU7ww63mVu7gtR-kwKxNvkNOjw-tbnfY3lCQ&skey=f319ae43d1034808&v=v26"
-FONT_FALLBACK = "https://github.com/google/fonts/raw/main/ofl/cinzel/Cinzel%5Bwght%5D.ttf"
+FONT_FALLBACK = "https://raw.githubusercontent.com/google/fonts/main/ofl/cinzel/Cinzel%5Bwght%5D.ttf"
 
 
 def get(url, dst):
@@ -124,7 +124,12 @@ def main():
             raise ValueError(f"not a TTF ({head!r})")
     except Exception as exc:  # noqa: BLE001
         print("font fallback:", exc, flush=True)
+        if os.path.isfile(font):
+            os.unlink(font)
         get(FONT_FALLBACK, font)
+        with open(font, "rb") as stream:
+            if stream.read(4) not in (b"\x00\x01\x00\x00", b"OTTO", b"true"):
+                raise ValueError("Fallback did not return a valid font")
     credits["lettering"] = {"font": "Cinzel", "author": "Natanael Gama", "license": "SIL Open Font License 1.1",
                             "url": "https://fonts.google.com/specimen/Cinzel"}
     json.dump(credits, open(os.path.join(ASSETS, "credits.json"), "w"), indent=1)

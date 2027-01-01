@@ -52,6 +52,8 @@ def get_tile(layer, z, x, y, depth=0):
             return load_ok(path)
         except ValueError:
             os.remove(path)
+    if depth >= 4 or z < 0:
+        raise RuntimeError(f"No usable imagery for {layer} near z={z}, x={x}, y={y}")
     if depth < 4:
         url = common.CONFIG["imagery"]["url"].format(z=z, x=x, y=y)
         for attempt in range(4):

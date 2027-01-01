@@ -36,7 +36,7 @@ def arch_poly(s0, s1, r, spring, top):
     """Spandrel above a semicircular arch between u = s0 and s1."""
     pts = [(s0, spring), (s0, top), (s1, top), (s1, spring), (s0 + (s1 - s0) / 2 + r, spring)]
     for q in range(1, 12):
-        th = -math.pi * q / 12
+        th = math.pi * q / 12
         pts.append((s0 + (s1 - s0) / 2 + r * math.cos(th), spring + r * math.sin(th)))
     pts.append((s0 + (s1 - s0) / 2 - r, spring))
     return pts

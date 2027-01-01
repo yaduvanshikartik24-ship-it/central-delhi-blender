@@ -208,7 +208,7 @@ for k in ("grey", "white", "white_emission", "flat_far", "flat", "flat_roof"):
 
 # slot order used by every building mesh
 SLOTS = ["plaster", "concrete", "brick", "glass", "frame", "railing", "roof_flat", "roof_tiles", "tank_black", "metal",
-         "stone_buff", "stone_red", "marble_white", "column_white"]
+         "stone_buff", "stone_red", "marble_white", "column_white", "gold"]
 SLOT_MATS = [M[k] for k in SLOTS]
 SLOT = {k: i for i, k in enumerate(SLOTS)}
 TYPE_SLOT = {0: SLOT["plaster"], 1: SLOT["concrete"], 2: SLOT["brick"], 3: SLOT["stone_buff"], 4: SLOT["stone_red"], 5: SLOT["marble_white"]}
@@ -521,6 +521,9 @@ def facade(mb, a, b, z0, floors, fh, rgb, seed, mat_code, hole, style):
         """Quad perpendicular to the facade at s = s_."""
         mb.quad(V(s_, off0, z0_), V(s_, off1, z0_), V(s_, off1, z1_), V(s_, off0, z1_), mat)
 
+    # The bays exclude the corners. Close both margins on every wall.
+    q(0, margin, 0, 0, z0, top, wall)
+    q(Lm - margin, Lm, 0, 0, z0, top, wall)
     for f in range(floors):
         zb = z0 + f * fh
         zt = zb + fh
@@ -715,12 +718,13 @@ if len(rf_end) > 1:
         for k in range(len(keys) - 1):
             ra, rb = levels[keys[k]], levels[keys[k + 1]]
             za, zb = float(rf_z[ra[0]]), float(rf_z[rb[0]])
+            if k == 0:
+                za += 0.12
             for rr_a, rr_b in zip(ra, rb):
                 A = [(float(x), float(y)) for x, y in rf_xy[rf_end[rr_a]:rf_end[rr_a + 1]]]
                 B = [(float(x), float(y)) for x, y in rf_xy[rf_end[rr_b]:rf_end[rr_b + 1]]]
                 if k == 0:
                     A = eave_ring(rr_a) or offset_ring(A, -0.45)
-                    za += 0.12
                 mb.band(A, B, z0 + h + za, z0 + h + zb, SLOT["roof_tiles"], tint, up=True)
         top = levels[keys[-1]]
         cap_rings = [[(float(x), float(y)) for x, y in rf_xy[rf_end[r]:rf_end[r + 1]]] for r in top]
@@ -758,7 +762,7 @@ for m in monuments:
     cx = float(np.mean(rs[0][0][:, 0]))
     cy = float(np.mean(rs[0][0][:, 1]))
     rings = [[(float(x), float(y)) for x, y in r] for r, hole in rs]
-    mats = {"stone_buff": SLOT["stone_buff"], "stone_red": SLOT["stone_red"], "marble_white": SLOT["marble_white"], "gold": SLOT["marble_white"]}
+    mats = {"stone_buff": SLOT["stone_buff"], "stone_red": SLOT["stone_red"], "marble_white": SLOT["marble_white"], "gold": SLOT["gold"]}
     mb2 = build_monument(rule, rings, cx, cy, z0, h, mats, col)
     if mb2.f:
         obj = mb2.mesh(f"Monument_{name[:30] if name else 'monument'}", SLOT_MATS)
@@ -1060,8 +1064,10 @@ scene.cycles.device = "CPU"
 scene.cycles.samples = 48
 scene.cycles.use_adaptive_sampling = True
 scene.cycles.adaptive_threshold = 0.05
-scene.cycles.use_denoising = True
-scene.cycles.denoiser = "OPENIMAGEDENOISE"
+import _cycles
+scene.cycles.use_denoising = bool(getattr(_cycles, "with_openimagedenoise", False))
+if scene.cycles.use_denoising:
+    scene.cycles.denoiser = "OPENIMAGEDENOISE"
 scene.cycles.max_bounces = 6
 scene.cycles.diffuse_bounces = 3
 scene.cycles.glossy_bounces = 3
@@ -1081,7 +1087,7 @@ scene.render.image_settings.file_format = "PNG"
 scene.render.image_settings.color_depth = "8"
 scene["stage_material_map"] = json.dumps(FLAT_MAP)
 scene["credits"] = ("Map data (c) OpenStreetMap contributors, ODbL. Imagery Esri, Vantor, Earthstar Geographics, GIS User Community "
-                    "(shown for teaching, not for sale). Elevation NASA SRTM via OpenTopoData. Sky, tree, lamps and textures: Poly Haven (CC0). "
+                    "(shown for teaching, not for sale). Elevation " + report.get("elevation_source", "NASA SRTM via OpenTopoData") + ". Sky, tree, lamps and textures: Poly Haven (CC0). "
                     "Lettering: Cinzel by Natanael Gama (SIL OFL).")
 scene["anchor_lat"] = common.ANCHOR["lat"]
 scene["anchor_lon"] = common.ANCHOR["lon"]

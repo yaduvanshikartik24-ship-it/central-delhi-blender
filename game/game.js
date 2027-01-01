@@ -13,14 +13,14 @@ const rxy = b64(D.rxy, Int16Array), rend = b64(D.rend, Uint32Array), rw = b64(D.
 const wxy = b64(D.wxy, Int16Array), wend = b64(D.wend, Uint32Array), pxy = b64(D.pxy, Int16Array), pend = b64(D.pend, Uint32Array);
 const txy = b64(D.txy, Int16Array), tsize = b64(D.tsize, Uint8Array);
 
-function ringPoints(xy, end, r) {               // world (x, z) of ring r, consecutive duplicates removed
+function ringPoints(xy, end, r, close = true) {               // world (x, z) of ring r, consecutive duplicates removed
   const out = [];
   for (let k = end[r]; k < end[r + 1]; k++) {
     const x = xy[2 * k] * S, z = -xy[2 * k + 1] * S, n = out.length;
     if (!n || Math.abs(x - out[n - 1][0]) > 0.01 || Math.abs(z - out[n - 1][1]) > 0.01) out.push([x, z]);
   }
   const n = out.length;
-  if (n > 1 && Math.abs(out[0][0] - out[n - 1][0]) < 0.01 && Math.abs(out[0][1] - out[n - 1][1]) < 0.01) out.pop();
+  if (close && n > 1 && Math.abs(out[0][0] - out[n - 1][0]) < 0.01 && Math.abs(out[0][1] - out[n - 1][1]) < 0.01) out.pop();
   return out;
 }
 const signedArea = (p) => { let a = 0; for (let i = 0; i < p.length; i++) { const q = p[i], r = p[(i + 1) % p.length]; a += q[0] * r[1] - r[0] * q[1]; } return a / 2; };
@@ -37,38 +37,60 @@ const ringsOf = new Map();
 for (let r = 0; r < bend.length - 1; r++) { const b = bbld[r]; if (!ringsOf.has(b)) ringsOf.set(b, []); ringsOf.get(b).push(r); }
 
 // ---------------------------------------------------------------- scene
-const renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
-renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = T.PCFSoftShadowMap;
-renderer.toneMapping = T.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
-renderer.outputColorSpace = T.SRGBColorSpace;
-$('view').appendChild(renderer.domElement);
+const canvas = document.createElement('canvas');
+const gl = canvas.getContext('webgl2', {antialias:true, powerPreference:'high-performance'});
+const renderer = gl && new T.WebGLRenderer({canvas, context:gl, antialias:true});
+const softwareMode = !renderer;
+const touchScreen = matchMedia('(pointer: coarse)').matches;
+if (renderer) {
+  renderer.setPixelRatio(Math.min(devicePixelRatio, touchScreen ? 1.5 : 2));
+  renderer.setSize(innerWidth,innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.PCFSoftShadowMap;
+  renderer.toneMapping = T.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.12;
+  renderer.outputColorSpace = T.SRGBColorSpace;
+}
+$('view').appendChild(canvas);
+const texture = (url, size=1) => {
+  const t = new T.TextureLoader().load(url);
+  t.wrapS = t.wrapT = T.RepeatWrapping;
+  t.colorSpace = T.SRGBColorSpace;
+  t.repeat.setScalar(1/size);
+  t.anisotropy = Math.min(8,renderer?.capabilities.getMaxAnisotropy()||1);
+  return t;
+};
 
 const scene = new T.Scene();
-const HAZE = new T.Color('#d3dbe0');
-scene.fog = new T.Fog(HAZE, 600, 7500);
-const camera = new T.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.5, 30000);
+const HAZE = new T.Color('#eedfca');
+scene.fog = new T.Fog(HAZE, 70, 840);
+const camera = new T.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.27, 1550);
 
 // sun as measured for the Blender scene (azimuth from north, clockwise; elevation), and a sky dome
 const az = D.sun[0] * Math.PI / 180, el = D.sun[1] * Math.PI / 180;
 const sunDir = new T.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
-const sun = new T.DirectionalLight('#ffe6c2', 2.6);
+const sun = new T.DirectionalLight('#ffe0b6', 3.45);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.mapSize.setScalar(touchScreen ? 1024 : 2048);
 sun.shadow.camera.near = 50; sun.shadow.camera.far = 1200;
-sun.shadow.camera.left = sun.shadow.camera.bottom = -260; sun.shadow.camera.right = sun.shadow.camera.top = 260;
-sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.6;
+sun.shadow.camera.left = sun.shadow.camera.bottom = -60; sun.shadow.camera.right = sun.shadow.camera.top = 60;
+sun.shadow.bias = -0.00008; sun.shadow.normalBias = 0.04;
 scene.add(sun, sun.target);
-scene.add(new T.HemisphereLight('#b7cde4', '#8c7c66', 0.95));
-const sky = new T.Mesh(new T.SphereGeometry(20000, 24, 12), new T.ShaderMaterial({
-  side: T.BackSide, depthWrite: false, fog: false,
-  uniforms: { top: { value: new T.Color('#3f6fa8') }, horizon: { value: HAZE } },
-  vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: 'uniform vec3 top, horizon; varying vec3 vP; void main(){ float h = clamp(normalize(vP).y, 0.0, 1.0); gl_FragColor = vec4(mix(horizon, top, pow(h, 0.55)), 1.0); }'
+scene.add(new T.HemisphereLight('#dfedff', '#ddc09c', 1.32));
+// The sky texture is a tone-mapped Poly Haven panorama. Rotate the brightest
+// part towards the measured sun. Blend the horizon with distance haze.
+const sky = new T.Mesh(new T.SphereGeometry(1450,48,28), new T.ShaderMaterial({
+  side:T.BackSide,depthWrite:false, fog:false,
+  uniforms:{ panorama:{value:texture('art/sky.webp')}, haze:{value:HAZE} },
+  vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:`varying vec2 v;uniform sampler2D panorama; uniform vec3 haze;
+    void main(){
+      vec3 sky=texture2D(panorama,vec2(v.x,0.5+(v.y-0.5)*1.42)).rgb;
+      gl_FragColor=vec4(mix(haze,sky*1.42,smoothstep(0.49,0.63,v.y)),1.);
+      #include <colorspace_fragment>
+    }`
 }));
+sky.rotation.y = -az + .6;
 scene.add(sky);
 
 // a bay-and-a-floor window texture, multiplied by each building's colour
@@ -82,16 +104,19 @@ function windowTexture() {
   g.fillStyle = '#cfc8bb'; g.fillRect(28, 106, 72, 6);            // sill
   g.fillStyle = 'rgba(0,0,0,0.10)'; g.fillRect(0, 124, 128, 4);   // floor line
   const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace;
-  t.anisotropy = renderer.capabilities.getMaxAnisotropy(); return t;
+  t.anisotropy = renderer?.capabilities.getMaxAnisotropy() || 1; return t;
 }
 const wallMat = new T.MeshStandardMaterial({ map: windowTexture(), vertexColors: true, roughness: 0.85, metalness: 0.0 });
 const roofMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
-const roadMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
-const flatMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1.0 });
+const asphaltTex = texture('art/asphalt.webp',5.8);
+const roadMat = new T.MeshStandardMaterial({map:asphaltTex,vertexColors:true,roughness:.84});
+const stripeMat = new T.MeshStandardMaterial({vertexColors:true,roughness:.8});
+const grassTex = texture('art/grass.webp',6);
+const flatMat = new T.MeshStandardMaterial({map:grassTex,vertexColors:true,roughness:1});
 const waterMat = new T.MeshStandardMaterial({ color: '#4b7290', roughness: 0.35, metalness: 0.1 });
 
-const ground = new T.Mesh(new T.PlaneGeometry(40000, 40000), new T.MeshStandardMaterial({ color: '#b9ad98', roughness: 1 }));
-ground.rotation.x = -Math.PI / 2; ground.position.y = -0.05; ground.receiveShadow = true;
+const ground = new T.Mesh(new T.PlaneGeometry(40000,40000,128,128), new T.MeshStandardMaterial({color:0xbcb09b,roughness:1}));
+ground.rotation.x = -Math.PI / 2; ground.position.y = -0.12; ground.receiveShadow = true;
 scene.add(ground);
 
 // ---------------------------------------------------------------- geometry builders
@@ -109,27 +134,42 @@ function tileMesh(pos, nrm, col, uv, wallIdx, roofIdx) {
   m.castShadow = m.receiveShadow = true;
   return m;
 }
-function fillGeometry(polys, y, colour, variation) {
-  const pos = [], nrm = [], col = [], idx = [];
-  for (const poly of polys) {
-    if (poly.length < 3) continue;
-    const contour = poly.map((p) => new T.Vector2(p[0], p[1]));
-    const tris = T.ShapeUtils.triangulateShape(contour, []);
-    const base = pos.length / 3, c = new T.Color(colour);
-    const f = 1 + (variation || 0) * (Math.sin(poly[0][0] * 0.37 + poly[0][1] * 0.11) * 0.5);
-    for (const p of poly) { pos.push(p[0], y, p[1]); nrm.push(0, 1, 0); col.push(c.r * f, c.g * f, c.b * f); }
-    for (const t of tris) {
-      const a = poly[t[0]], b = poly[t[1]], d = poly[t[2]];
-      const up = (b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0]) < 0;   // in the x-z plane a negative cross product faces up (+y)
-      if (up) idx.push(base + t[0], base + t[1], base + t[2]); else idx.push(base + t[0], base + t[2], base + t[1]);
-    }
-  }
-  const g = new T.BufferGeometry();
-  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new T.Float32BufferAttribute(nrm, 3));
-  g.setAttribute('color', new T.Float32BufferAttribute(col, 3));
-  g.setIndex(idx);
+function addUV(g,pos) {
+  const uv = new Float32Array(pos.length/3*2);
+  for (let i=0,j=0;i<pos.length;i+=3) {uv[j++]=pos[i];uv[j++]=pos[i+2];}
+  g.setAttribute('uv',new T.BufferAttribute(uv,2));
   return g;
+}
+// The exporter stores CCW exteriors and CW holes. World Z reverses winding.
+function regions(xy,end) {
+  const regions=[];
+  for(let r=0;r<end.length-1;r++){
+    const p=ringPoints(xy,end,r);
+    if(p.length<3) continue;
+    if(signedArea(p)>0){regions.at(-1)?.holes.push(p);continue;}
+    const xs=p.map(q=>q[0]), zs=p.map(q=>q[1]);
+    regions.push({p,holes:[],x0:Math.min(...xs),x1:Math.max(...xs),z0:Math.min(...zs),z1:Math.max(...zs)});
+  }
+  return regions;
+}
+function fillGeometry(polys,y,colour,variation){
+  const pos=[],nrm=[],col=[],idx=[];
+  for (const {p,holes} of polys) {
+    const vectors=r=>r.map(([x,z])=>new T.Vector2(x,z));
+    const tris=T.ShapeUtils.triangulateShape(vectors(p),holes.map(vectors));
+    const base=pos.length/3, c=new T.Color(colour);
+    const f=1+variation*Math.sin(p[0][0]*.37+p[0][1]*.11);
+    for(const [x,z] of p.concat(...holes)){
+      pos.push(x,y,z); nrm.push(0,1,0); col.push(c.r*f,c.g*f,c.b*f);
+    }
+    for(const [a,b,d] of tris) idx.push(base+a,base+d,base+b);
+  }
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  g.setAttribute('normal',new T.Float32BufferAttribute(nrm,3));
+  g.setAttribute('color',new T.Float32BufferAttribute(col,3));
+  g.setIndex(idx);
+  return addUV(g,pos);
 }
 function ribbon(ways, y) {
   // ways: [{pts:[[x,z]...], w, c:[r,g,b]}] -> flat mitred strips
@@ -151,14 +191,14 @@ function ribbon(ways, y) {
       pos.push(p[k][0] + o[0] * h, y, p[k][1] + o[1] * h, p[k][0] - o[0] * h, y, p[k][1] - o[1] * h);
       nrm.push(0, 1, 0, 0, 1, 0); col.push(way.c[0], way.c[1], way.c[2], way.c[0], way.c[1], way.c[2]);
     }
-    for (let k = 0; k < n - 1; k++) { const a = base + 2 * k; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }   // left_k, left_k+1, right_k ...
+    for (let k = 0; k < n - 1; k++) { const a = base + 2 * k; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }   // left_k, left_k+1, right_k ...
   }
   const g = new T.BufferGeometry();
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new T.Float32BufferAttribute(nrm, 3));
   g.setAttribute('color', new T.Float32BufferAttribute(col, 3));
   g.setIndex(idx);
-  return g;
+  return addUV(g,pos);
 }
 
 const tiles = new Map();                          // "tx,ty" -> {pos, nrm, col, uv, wall, roof}
@@ -185,7 +225,7 @@ function building(i) {
       t.col.push(cr * 0.78, cg * 0.78, cb * 0.78, cr * 0.78, cg * 0.78, cb * 0.78, cr, cg, cb, cr, cg, cb);
       t.uv.push(0, 0, len / 3.0, 0, len / 3.0, h / 3.2, 0, h / 3.2);
       // wind so the face agrees with the outward normal
-      const gx = (b[1] - a[1]) * h, gz = -(b[0] - a[0]) * h;      // (b0 - a0) x (a1 - a0)
+      const gx = -dz * h, gz = dx * h;      // (b0 - a0) x (a1 - a0)
       if (gx * nx + gz * nz > 0) t.wall.push(base, base + 1, base + 2, base, base + 2, base + 3); else t.wall.push(base, base + 2, base + 1, base, base + 3, base + 2);
     }
   }
@@ -211,7 +251,7 @@ function indexBuilding(i, p) {
   let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
   for (const q of p) { x0 = Math.min(x0, q[0]); z0 = Math.min(z0, q[1]); x1 = Math.max(x1, q[0]); z1 = Math.max(z1, q[1]); }
   const id = footprints.length;
-  footprints.push({ p, holes: (ringsOf.get(i) || []).filter((r) => bhole[r] === 1).map((r) => ringPoints(bxy, bend, r)), x0, z0, x1, z1 });
+  footprints.push({ i, p, holes: (ringsOf.get(i) || []).filter((r) => bhole[r] === 1).map((r) => ringPoints(bxy, bend, r)), x0, z0, x1, z1 });
   for (let cx = Math.floor(x0 / CELL); cx <= Math.floor(x1 / CELL); cx++) for (let cy = Math.floor(z0 / CELL); cy <= Math.floor(z1 / CELL); cy++) {
     const k = gridKey(cx, cy); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(footprints[id]);
   }
@@ -225,213 +265,25 @@ function insideAny(list, x, z) {
 }
 function blocked(x, z) {
   const list = grid.get(gridKey(Math.floor(x / CELL), Math.floor(z / CELL))) || [];
-  return insideAny(list, x, z) || insideAny(waterPolys, x, z);
+  const [gx,gz]=lm.india_gate;
+  const dx=x-gx,dz=z-gz;
+  const pier=Math.abs(dx*ax+dz*azm)<6.9 && Math.abs(dz*ax-dx*azm)>4.3 && Math.abs(dz*ax-dx*azm)<17;
+  return pier || Math.abs(x)>6150 || Math.abs(z)>6150 || insideAny(list,x,z) || insideAny(waterPolys,x,z);
 }
 const waterPolys = [];
 
 // ---------------------------------------------------------------- landmarks
 const stone = new T.MeshStandardMaterial({ color: '#c9a97c', roughness: 0.9 });
-const marble = new T.MeshStandardMaterial({ color: '#e6dfd0', roughness: 0.8 });
+
 const domeMat = new T.MeshStandardMaterial({ color: '#d9cdb4', roughness: 0.7 });
-function block(w, h, d, x, y, z, mat) { const m = new T.Mesh(new T.BoxGeometry(w, h, d), mat || stone); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; scene.add(m); return m; }
 function dome(x, z, r, h, y) {
   const drum = new T.Mesh(new T.CylinderGeometry(r * 0.95, r, 2.0, 32), stone); drum.position.set(x, y + 1, z);
   const cap = new T.Mesh(new T.SphereGeometry(r, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), domeMat); cap.position.set(x, y + 2, z); cap.scale.y = h / r;
   const finial = new T.Mesh(new T.CylinderGeometry(0.25, 0.4, 3, 8), domeMat); finial.position.set(x, y + 2 + h + 1.2, z);
   for (const m of [drum, cap, finial]) { m.castShadow = m.receiveShadow = true; scene.add(m); }
 }
-for (const [x, y, r, h, roofH] of D.domes) dome(x * S, -y * S, r, h, roofH);
-const lm = Object.fromEntries(D.landmarks.map(([k, n, x, y]) => [k, [x * S, -y * S]]));
-function indiaGate(x, z) {
-  // a 42 m arch: two piers, the lintel and a cornice, along the Vista (east-west)
-  for (const s of [-1, 1]) block(6.5, 33, 13, x + s * 10.5, 16.5, z);
-  block(34, 8, 13, x, 37, z); block(36, 1.2, 15, x, 41.6, z);
-  const top = new T.Mesh(new T.CylinderGeometry(1.4, 1.4, 4, 8), domeMat); top.position.set(x, 44, z); top.castShadow = true; scene.add(top);
-}
-if (lm.india_gate) indiaGate(lm.india_gate[0], lm.india_gate[1]);
-if (lm.canopy) {
-  const [x, z] = lm.canopy;
-  for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; block(0.9, 11, 0.9, x + Math.cos(a) * 6.5, 5.5, z + Math.sin(a) * 6.5, marble); }
-  const roof = new T.Mesh(new T.CylinderGeometry(8.2, 7.6, 1.4, 24), marble); roof.position.set(x, 11.7, z); roof.castShadow = true; scene.add(roof);
-  const base = new T.Mesh(new T.CylinderGeometry(7, 7, 0.6, 24), stone); base.position.set(x, 0.3, z); base.receiveShadow = true; scene.add(base);
-}
-
-// ---------------------------------------------------------------- bike and rider
-const bike = new T.Group();
-const black = new T.MeshStandardMaterial({ color: '#1d1d20', roughness: 0.6 });
-const paint = new T.MeshStandardMaterial({ color: '#b5342a', roughness: 0.4, metalness: 0.3 });
-const chrome = new T.MeshStandardMaterial({ color: '#cfd3d6', roughness: 0.3, metalness: 0.8 });
-const shirt = new T.MeshStandardMaterial({ color: '#f1ede4', roughness: 0.9 });
-const skin = new T.MeshStandardMaterial({ color: '#b07a52', roughness: 0.8 });
-const denim = new T.MeshStandardMaterial({ color: '#2f4460', roughness: 0.9 });
-const dark = new T.MeshStandardMaterial({ color: '#2a2622', roughness: 0.9 });
-function tube(a, b, r, mat) {
-  const d = new T.Vector3().subVectors(b, a), m = new T.Mesh(new T.CylinderGeometry(r, r, d.length(), 8), mat);
-  m.position.copy(a).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), d.clone().normalize()); m.castShadow = true; bike.add(m); return m;
-}
-const V = (x, y, z) => new T.Vector3(x, y, z);
-const wheels = [];
-for (const x of [-0.55, 0.55]) {     // x along the bike (forward is +x in the bike's own frame)
-  const w = new T.Group();
-  const tyre = new T.Mesh(new T.TorusGeometry(0.34, 0.035, 8, 28), black); tyre.rotation.y = Math.PI / 2; tyre.castShadow = true; w.add(tyre);
-  for (let k = 0; k < 6; k++) { const sp = new T.Mesh(new T.BoxGeometry(0.012, 0.64, 0.012), chrome); sp.rotation.x = k * Math.PI / 6; w.add(sp); }
-  w.position.set(x, 0.34, 0); bike.add(w); wheels.push(w);
-}
-tube(V(-0.55, 0.34, 0), V(-0.1, 0.34, 0), 0.02, black); tube(V(-0.1, 0.34, 0), V(-0.18, 0.95, 0), 0.025, paint);
-tube(V(-0.18, 0.95, 0), V(0.38, 0.98, 0), 0.03, paint); tube(V(0.38, 0.98, 0), V(0.3, 0.4, 0), 0.03, paint);
-tube(V(0.3, 0.4, 0), V(0.55, 0.34, 0), 0.025, paint); tube(V(0.38, 0.98, 0), V(0.42, 1.12, 0), 0.025, chrome);
-tube(V(0.42, 1.12, -0.24), V(0.42, 1.12, 0.24), 0.02, chrome);
-const seat = new T.Mesh(new T.BoxGeometry(0.26, 0.06, 0.14), black); seat.position.set(-0.2, 1.0, 0); seat.castShadow = true; bike.add(seat);
-const crank = new T.Group(); crank.position.set(-0.1, 0.34, 0); bike.add(crank);
-for (const s of [-1, 1]) { const arm = new T.Mesh(new T.BoxGeometry(0.03, 0.18, 0.03), chrome); arm.position.set(0, s * 0.09, s * 0.08); crank.add(arm); }
-const torso = new T.Mesh(new T.CapsuleGeometry(0.17, 0.42, 4, 10), shirt); torso.position.set(0.02, 1.3, 0); torso.rotation.z = 1.15; torso.castShadow = true; bike.add(torso);
-const head = new T.Mesh(new T.SphereGeometry(0.115, 14, 10), skin); head.position.set(0.3, 1.62, 0); head.castShadow = true; bike.add(head);
-const helmet = new T.Mesh(new T.SphereGeometry(0.13, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), paint); helmet.position.set(0.3, 1.64, 0); bike.add(helmet);
-for (const s of [-1, 1]) {
-  tube(V(0.22, 1.48, s * 0.16), V(0.42, 1.14, s * 0.2), 0.045, shirt);
-  tube(V(-0.12, 0.98, s * 0.1), V(0.0, 0.6, s * 0.1), 0.07, denim); tube(V(0.0, 0.6, s * 0.1), V(-0.08, 0.4, s * 0.16), 0.06, denim);
-  const shoe = new T.Mesh(new T.BoxGeometry(0.2, 0.06, 0.08), dark); shoe.position.set(-0.02, 0.4, s * 0.17); bike.add(shoe);
-}
-
-scene.add(bike);
-
-// ---------------------------------------------------------------- state and controls
-const state = { mode: 'fly', pos: new T.Vector3(2500, 320, 950), yaw: 2.62, pitch: -0.17, v: 0, heading: 0.3, lean: 0, cam: 0, orbit: 0, zoom: 1 };
-const keys = new Set();
-const codeOf = (e) => e.code || (e.key && e.key.length === 1 ? 'Key' + e.key.toUpperCase() : e.key);
-window.addEventListener('keydown', (e) => { if (e.repeat) return; keys.add(codeOf(e)); if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); if (codeOf(e) === 'KeyF') land(); if (codeOf(e) === 'KeyR') takeOff(); if (codeOf(e) === 'KeyC') state.cam = (state.cam + 1) % 3; if (codeOf(e) === 'KeyM') toggleMap(); });
-window.addEventListener('keyup', (e) => keys.delete(codeOf(e)));
-window.addEventListener('blur', () => keys.clear());
-let dragging = false, lastX = 0, lastY = 0, locked = false;
-const canvas = renderer.domElement;
-canvas.addEventListener('mousedown', (e) => { dragging = true; lastX = e.clientX; lastY = e.clientY; });
-window.addEventListener('mouseup', () => { dragging = false; });
-window.addEventListener('mousemove', (e) => {
-  if (document.pointerLockElement === canvas) { look(e.movementX, e.movementY); return; }
-  if (dragging) look(e.clientX - lastX, e.clientY - lastY), lastX = e.clientX, lastY = e.clientY;
-});
-function look(dx, dy) {
-  if (state.mode === 'fly') { state.yaw -= dx * 0.0022; state.pitch = Math.max(-1.5, Math.min(1.2, state.pitch - dy * 0.0022)); }
-  else { state.orbit -= dx * 0.005; state.pitch = Math.max(-1.2, Math.min(0.6, state.pitch - dy * 0.004)); }
-}
-canvas.addEventListener('wheel', (e) => { state.zoom = Math.max(0.5, Math.min(4, state.zoom * (1 + e.deltaY * 0.001))); }, { passive: true });
-canvas.addEventListener('click', () => { if (!locked && state.mode === 'fly') canvas.requestPointerLock?.(); });
-document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === canvas; });
-// touch: drag to look, buttons to ride
-let touch = null;
-canvas.addEventListener('touchstart', (e) => { touch = [e.touches[0].clientX, e.touches[0].clientY]; }, { passive: true });
-canvas.addEventListener('touchmove', (e) => { if (!touch) return; look(e.touches[0].clientX - touch[0], e.touches[0].clientY - touch[1]); touch = [e.touches[0].clientX, e.touches[0].clientY]; }, { passive: true });
-canvas.addEventListener('touchend', () => { touch = null; });
-for (const [id, code] of [['btnW', 'KeyW'], ['btnS', 'KeyS'], ['btnA', 'KeyA'], ['btnD', 'KeyD']]) {
-  $(id).addEventListener('touchstart', (e) => { e.preventDefault(); keys.add(code); }, { passive: false });
-  $(id).addEventListener('touchend', () => keys.delete(code));
-}
-$('land').addEventListener('click', land); $('takeoff').addEventListener('click', takeOff);
-$('cam').addEventListener('click', () => { state.cam = (state.cam + 1) % 3; }); $('mapbtn').addEventListener('click', toggleMap);
-
-function land() {
-  if (state.mode !== 'fly') return;
-  const x = state.pos.x, z = state.pos.z;
-  if (blocked(x, z)) { flash('Cannot land on a building or water - fly over a road, park or open ground.'); return; }
-  state.heading = state.yaw; state.v = 0; state.pos.set(x, 0, z); state.mode = 'ride'; state.pitch = -0.3; state.orbit = 0;
-  document.exitPointerLock?.(); updateHud();
-  flash('Landed. W to pedal, A and D to steer, Shift to sprint, R to take off.');
-}
-function takeOff() {
-  if (state.mode !== 'ride') return;
-  state.mode = 'fly'; state.yaw = state.heading; state.pitch = -0.5; state.pos.y = 60; state.v = 0; updateHud();
-  flash('Flying. Click the view to steer with the mouse (Esc to release), W A S D to move, Space and Shift for height, F to land.');
-}
-let flashTimer = 0;
-function flash(msg) { $('flash').textContent = msg; $('flash').classList.add('show'); flashTimer = 5; }
-
-// ---------------------------------------------------------------- build the city in chunks (keeps the page responsive)
-const jobs = [];
-let mapParks = [], mapWater = [], mapRoads = [];
-for (let i = 0; i < D.nb; i++) jobs.push(i);
-let done = 0, built = false;
-const roads = [], bigRoads = [];
-function buildStep() {
-  const t0 = performance.now();
-  while (jobs.length && performance.now() - t0 < 24) {
-    const i = jobs.shift();
-    try { building(i); } catch (e) { console.error('building ' + i + ' failed: ' + e.message + ' rings=' + JSON.stringify((ringsOf.get(i) || []).map((r) => [r, bhole[r], bend[r + 1] - bend[r]]))); throw e; }
-    const outer = (ringsOf.get(i) || []).find((r) => bhole[r] === 0);
-    if (outer !== undefined) { const p = ringPoints(bxy, bend, outer); if (p.length >= 3) indexBuilding(i, p); }
-    done++;
-  }
-  $('progress').style.width = (done / D.nb * 88) + '%';
-  if (jobs.length) { requestAnimationFrame(buildStep); return; }
-  finishCity();
-}
-function finishCity() {
-  for (const [key, t] of tiles) scene.add(tileMesh(t.pos, t.nrm, t.col, t.uv, t.wall, t.roof));
-  tiles.clear();
-  const asphalt = [0.2, 0.2, 0.22], minor = [0.26, 0.26, 0.28], path = [0.52, 0.47, 0.4];
-  for (let r = 0; r < rend.length - 1; r++) {
-    const p = ringPoints(rxy, rend, r), w = rw[r] / 10, cls = rcls[r];
-    if (p.length < 2) continue;
-    const way = { pts: p, w, c: w < 3 ? path : (w >= 10 ? asphalt : minor) };
-    roads.push(way);
-    if (w >= 12 && cls <= 3) bigRoads.push({ pts: p, w: 0.35, c: [0.85, 0.76, 0.45] });
-  }
-  const roadMesh = new T.Mesh(ribbon(roads, 0.03), roadMat); roadMesh.receiveShadow = true; scene.add(roadMesh);
-  const lineMesh = new T.Mesh(ribbon(bigRoads, 0.05), roadMat); scene.add(lineMesh);
-  const parks = []; for (let r = 0; r < pend.length - 1; r++) parks.push(ringPoints(pxy, pend, r));
-  mapParks = parks; mapRoads = bigRoads;
-  const parkMesh = new T.Mesh(fillGeometry(parks, 0.08, '#6f8f49', 0.12), flatMat); parkMesh.receiveShadow = true; scene.add(parkMesh);
-  const water = []; mapWater = water; for (let r = 0; r < wend.length - 1; r++) { const p = ringPoints(wxy, wend, r); water.push(p); if (p.length >= 3) waterPolys.push({ p, x0: Math.min(...p.map((q) => q[0])), x1: Math.max(...p.map((q) => q[0])), z0: Math.min(...p.map((q) => q[1])), z1: Math.max(...p.map((q) => q[1])) }); }
-  const waterMesh = new T.Mesh(fillGeometry(water, -0.4, '#4b7290', 0), waterMat); scene.add(waterMesh);
-  // trees: two instanced meshes (trunks, canopies) sharing the same placements
-  const pick = []; for (let k = 0; k < tsize.length; k++) if (k % 2 === 0) pick.push(k);   // every other tree: 35k is plenty at riding speed
-  const n = pick.length, trunkGeo = new T.CylinderGeometry(0.18, 0.28, 2.6, 6), crownGeo = new T.IcosahedronGeometry(2.0, 1);
-  const trunks = new T.InstancedMesh(trunkGeo, new T.MeshStandardMaterial({ color: '#5a4632', roughness: 1 }), n);
-  const crowns = new T.InstancedMesh(crownGeo, new T.MeshStandardMaterial({ color: '#ffffff', roughness: 0.95 }), n);
-  const m = new T.Matrix4(), q = new T.Quaternion(), sc = new T.Vector3(), c = new T.Color();
-  for (let j = 0; j < n; j++) {
-    const k = pick[j], s = 0.8 + tsize[k] / 100 * 1.6, x = txy[2 * k] * S, z = -txy[2 * k + 1] * S;
-    q.setFromAxisAngle(new T.Vector3(0, 1, 0), (k * 0.618) % 6.283);
-    m.compose(new T.Vector3(x, 1.3 * s, z), q, sc.set(s, s, s)); trunks.setMatrixAt(j, m);
-    m.compose(new T.Vector3(x, 2.6 * s + 1.4 * s, z), q, sc.set(s * 1.15, s, s * 1.15)); crowns.setMatrixAt(j, m);
-    c.setHSL(0.24 + 0.06 * ((k * 0.37) % 1), 0.42, 0.3 + 0.12 * ((k * 0.61) % 1)); crowns.setColorAt(j, c);
-  }
-  trunks.castShadow = crowns.castShadow = true; crowns.receiveShadow = true;
-  scene.add(trunks, crowns);
-  drawMinimapBase();
-  $('progress').style.width = '100%';
-  setTimeout(() => { $('loading').classList.add('hide'); built = true; }, 250);
-  if (location.hash === '#ride') {                 // a fixed ride for screenshots and tests
-    setTimeout(() => { state.pos.set(1500, 0, 60); state.yaw = 3.14; land(); keys.add('KeyW'); setTimeout(() => keys.delete('KeyW'), 4000); }, 600);
-  }
-}
-
-// ---------------------------------------------------------------- minimap
-const mapCanvas = $('minimap'), mapCtx = mapCanvas.getContext('2d'), mapBase = document.createElement('canvas');
-const MAP_EXTENT = 6200;
-function drawMinimapBase() {
-  mapBase.width = mapBase.height = 512;
-  const g = mapBase.getContext('2d'), k = 512 / (2 * MAP_EXTENT);
-  const px = (x) => 256 + x * k, pz = (z) => 256 + z * k;
-  g.fillStyle = '#cdc3ad'; g.fillRect(0, 0, 512, 512);
-  g.fillStyle = '#7f9c58'; for (const p of mapParks) { g.beginPath(); p.forEach((q, i) => i ? g.lineTo(px(q[0]), pz(q[1])) : g.moveTo(px(q[0]), pz(q[1]))); g.closePath(); g.fill(); }
-  g.fillStyle = '#5b809c'; for (const w of mapWater) { g.beginPath(); w.forEach((q, i) => i ? g.lineTo(px(q[0]), pz(q[1])) : g.moveTo(px(q[0]), pz(q[1]))); g.closePath(); g.fill(); }
-  g.strokeStyle = '#f4f1ea'; g.lineWidth = 1.2; for (const way of mapRoads) { g.beginPath(); way.pts.forEach((q, i) => i ? g.lineTo(px(q[0]), pz(q[1])) : g.moveTo(px(q[0]), pz(q[1]))); g.stroke(); }
-}
-function toggleMap() { mapCanvas.classList.toggle('hide'); }
-function drawMinimap() {
-  if (mapCanvas.classList.contains('hide')) return;
-  const w = mapCanvas.width, k = w / (2 * MAP_EXTENT);
-  mapCtx.clearRect(0, 0, w, w);
-  mapCtx.drawImage(mapBase, 0, 0, w, w);
-  const x = state.pos.x, z = state.pos.z;
-  const sx = w / 2 + x * k, sz = w / 2 + z * k, ang = state.mode === 'fly' ? -state.yaw : -state.heading;
-  mapCtx.save(); mapCtx.translate(sx, sz); mapCtx.rotate(ang + Math.PI / 2);
-  mapCtx.fillStyle = '#c8382e'; mapCtx.beginPath(); mapCtx.moveTo(0, -9); mapCtx.lineTo(6, 7); mapCtx.lineTo(0, 4); mapCtx.lineTo(-6, 7); mapCtx.closePath(); mapCtx.fill();
-  mapCtx.restore();
-  // a zoomed inset ring
-  mapCtx.strokeStyle = 'rgba(255,255,255,0.35)'; mapCtx.lineWidth = 1; mapCtx.beginPath(); mapCtx.arc(sx, sz, 36, 0, Math.PI * 2); mapCtx.stroke();
-}
-
+for (const [x, y, r, h, roofH] of D.domes) dome(x, -y, r, h, roofH);
+const lm = Object.fromEntries(D.landmarks.map(([k, n, x, y]) => [k, [x, -y]]));
 // ---------------------------------------------------------------- districts
 const districts = [['Central Vista', 300, 0, 1300], ['Connaught Place', 634, 2014, 800], ['Civil Lines', 900, 4600, 1600], ['Karol Bagh', -3900, 800, 1700],
   ['Old Delhi', 2600, 4100, 1600], ['Nizamuddin', 2600, -3300, 1500], ['Lutyens\' Bungalow Zone', -900, -1200, 1500], ['India Gate', 1700, -200, 800],
@@ -439,83 +291,483 @@ const districts = [['Central Vista', 300, 0, 1300], ['Connaught Place', 634, 201
   ['Chanakyapuri', -3800, -1800, 1800], ['Inderpuri', -2900, -3200, 1400]];
 function placeName(x, z) {
   let best = null, bd = 900;
-  for (const [k, n, lx, ly] of D.landmarks) { const d = Math.hypot(lx * S - x, -ly * S - z); if (d < bd) { bd = d; best = n; } }
+  for (const [k, n, lx, ly] of D.landmarks) { const d = Math.hypot(lx - x, -ly - z); if (d < bd) { bd = d; best = n; } }
   if (best) return best;
   for (const [n, cx, cy, r] of districts) { if (Math.hypot(cx - x, -cy - z) < r) return n; }
   return 'Central Delhi';
 }
-function updateHud() {
-  $('mode').textContent = state.mode === 'fly' ? 'Flying' : 'Riding';
-  $('land').classList.toggle('hide', state.mode !== 'fly'); $('takeoff').classList.toggle('hide', state.mode !== 'ride');
+
+// Axis of Kartavya Path, in the local east/south coordinate system.
+const theta = Math.atan2(155.2,2934.5), ax=Math.cos(theta), azm=Math.sin(theta);
+const vista=(metresWest,offset=0)=>[lm.india_gate[0]-metresWest*ax-offset*azm,lm.india_gate[1]-metresWest*azm+offset*ax];
+const roads=[], stripes=[], parks=regions(pxy,pend);
+waterPolys.push(...regions(wxy,wend));
+const bike=buildRider(), gate=buildGate();
+scene.add(bike,gate);
+const state={mode:'ride',pos:new T.Vector3(),heading:-theta,v:0,lean:0,cam:0,orbit:0,pitch:0,zoom:1,metres:0};
+const panel=$('dialog'),keys=new Set();
+let updateStreets=()=>{},built=false,playing=false,trial=false,started=false,elapsed=0,checkpoint=0,turn=0;
+let actionTime=0,clock=0,drag=null,flashTime=0;
+const course=[1050,887,724,561,398,235,72].map(d=>vista(d));
+const startDistance=1213;
+const baseMap=document.createElement('canvas');
+const extent=6200;
+const buildings=[], groves=[];
+function materialize(g,m,cast=false) {
+  const mesh=new T.Mesh(g,m);
+  mesh.receiveShadow=true; mesh.castShadow=cast;
+  scene.add(mesh);
+  return mesh;
+}
+function addForest(){
+  // Bake the CC0 tree once in Blender. Crossed, cut-out planes share a single
+  // material. Split by neighbourhood so the GPU can skip distant groves.
+  const art=texture('art/jacaranda.webp');
+  const leaves=new T.MeshBasicMaterial({map:art,side:T.DoubleSide,alphaTest:.38,toneMapped:false});
+  const planes=new T.PlaneGeometry(1.30,1);
+  planes.translate(0,.48,0);
+  const groups=new Map(), matrix=new T.Object3D(), tint=new T.Color();
+  function plant(x,z,h,i){
+    const k=Math.floor(x/310)+':'+Math.floor(z/310);
+    if(!groups.has(k)) groups.set(k,[]);
+    groups.get(k).push([x,z,h,i]);
+  }
+  for(let k=0;k<tsize.length;k++){
+    const x=txy[k*2]*S,z=-txy[k*2+1]*S;
+    if(x>-380&&x<1750&&Math.abs(z-(73+(x-1622)*Math.tan(theta)))<9.5)continue;
+    if (Math.hypot(x-1590,z-77.5)<1) continue;
+    plant(x,z,tsize[k]*.166,k);
+  }
+  // A double avenue gives the near field dense planting at riding height.
+  for(let i=0;i<128;i++)for(const side of [-1,1]){
+    const along=27+15.3*i;
+    if([178,459,1077,1696].some(v=>Math.abs(along-v)<24))continue;
+    const [x,z]=vista(along,side*(15+Math.sin(i*2.3)*2));
+    if(!blocked(x,z)) plant(x,z,11+Math.sin(i*22.8+side)*2.5,i+side);
+  }
+  for(const trees of groups.values()){
+    const mesh=new T.InstancedMesh(planes,leaves,trees.length*2);
+    let n=0;
+    for(const [x,z,h,k] of trees){
+      matrix.position.set(x,-.07,z);
+      matrix.scale.setScalar(h);
+      tint.setRGB(1.06+.3*Math.sin(k),1.07+.23*Math.cos(7*k),.91+.13*Math.sin(11*k));
+      for(let j=0;j<2;j++){
+        matrix.rotation.y=k*2.4+j*Math.PI/2;
+        matrix.updateMatrix();
+        mesh.setMatrixAt(n,matrix.matrix); mesh.setColorAt(n++,tint);
+      }
+    }
+    mesh.castShadow=true;mesh.computeBoundingSphere();
+    groves.push(mesh);scene.add(mesh);
+  }
+}
+let done=0;
+function buildStep(){
+  const t=performance.now();
+  while(done<D.nb && performance.now()-t<30){
+    const i=done++;
+    if(!softwareMode)building(i);
+    for(const r of (ringsOf.get(i)||[])){
+      if(!bhole[r]){
+        const p=ringPoints(bxy,bend,r);
+        if(p.length>=3)indexBuilding(i,p);
+      }
+    }
+  }
+  $('loading').textContent='Loading Central Delhi · '+Math.floor(done/D.nb*90)+'%';
+  if(done<D.nb){ requestAnimationFrame(buildStep);return; }
+  for (const t of tiles.values()) {
+    const mesh=tileMesh(t.pos,t.nrm,t.col,t.uv,t.wall,t.roof);
+    mesh.geometry.computeBoundingSphere(); buildings.push(mesh); scene.add(mesh);
+  }
+  tiles.clear();
+  for (let r=0;r<rend.length-1;r++) {
+    const pts=ringPoints(rxy,rend,r,false), w=rw[r]/10;
+    if(pts.length<2)continue;
+    roads.push({pts,w,c:w<3?[2.2,1.95,1.4]:[.92,.94,1]});
+    if(w>=12 && rcls[r]<=3) stripes.push({pts,w:.13,c:[.87,.76,.52]});
+  }
+  if (!softwareMode) {
+    // Group by 500 m tiles for frustum culling. A whole long way stays intact.
+    const bins=new Map();
+    for(const r of roads){
+      const [x,z]=r.pts[0],k=Math.floor(x/500)+':'+Math.floor(z/500);
+      if(!bins.has(k))bins.set(k,[]);
+      bins.get(k).push(r);
+    }
+    for(const ways of bins.values())materialize(ribbon(ways,.03),roadMat);
+    materialize(ribbon(stripes,.037),stripeMat);
+    const lane=Array.from({length:101},(_,i)=>vista(166.8+i*18.2));
+    materialize(ribbon([{pts:lane,w:12,c:[.8,.81,.86]}],.045),roadMat);
+    const marks=[];
+    for(let d=168;d<1970;d+=9)marks.push({pts:[vista(d),vista(d+3)],w:.115,c:[.86,.83,.70]});
+    materialize(ribbon(marks,.055),stripeMat);
+    materialize(fillGeometry(parks,-.022,0xfff3bb,.1),flatMat);
+    materialize(fillGeometry(waterPolys,.002,0xffffff,0),waterMat);
+    addForest();
+    updateStreets=createStreets();
+  }
+  buildMap();
+  built=true;
+  $('free').disabled=$('trial').disabled=false;
+  $('loading').hidden=true;
+  if(location.hash==='#ride')start(false);
 }
 
-// ---------------------------------------------------------------- loop
-const clock = new T.Clock();
-const fwd = new T.Vector3(), right = new T.Vector3(), camTarget = new T.Vector3(), desired = new T.Vector3();
-let labelT = 0;
-function animate() {
-  requestAnimationFrame(animate);
-  const dt = Math.min(0.05, clock.getDelta());
-  if (flashTimer > 0) { flashTimer -= dt; if (flashTimer <= 0) $('flash').classList.remove('show'); }
-  if (built) {
-    const W = keys.has('KeyW') || keys.has('ArrowUp'), Ss = keys.has('KeyS') || keys.has('ArrowDown'), A = keys.has('KeyA') || keys.has('ArrowLeft'), Dd = keys.has('KeyD') || keys.has('ArrowRight');
-    if (state.mode === 'fly') {
-      fwd.set(Math.cos(state.yaw) * Math.cos(state.pitch), Math.sin(state.pitch), -Math.sin(state.yaw) * Math.cos(state.pitch));
-      right.set(-Math.sin(state.yaw), 0, -Math.cos(state.yaw));
-      const speed = 90 * (keys.has('ControlLeft') ? 5 : 1) * state.zoom;
-      if (W) state.pos.addScaledVector(fwd, speed * dt);
-      if (Ss) state.pos.addScaledVector(fwd, -speed * dt);
-      if (A) state.pos.addScaledVector(right, -speed * dt);
-      if (Dd) state.pos.addScaledVector(right, speed * dt);
-      if (keys.has('Space')) state.pos.y += speed * 0.6 * dt;
-      if (keys.has('ShiftLeft') || keys.has('ShiftRight')) state.pos.y -= speed * 0.6 * dt;
-      state.pos.y = Math.max(4, Math.min(3000, state.pos.y));
-      camera.position.copy(state.pos);
-      camera.lookAt(state.pos.x + fwd.x, state.pos.y + fwd.y, state.pos.z + fwd.z);
-      $('speed').textContent = Math.round(speed) + ' m/s';
-    } else {
-      const sprint = keys.has('ShiftLeft') || keys.has('ShiftRight'), vmax = sprint ? 17 : 11;
-      if (W) state.v += 4.5 * dt;
-      if (Ss) state.v -= 9 * dt;
-      state.v -= state.v * 0.1 * dt;
-      if (!W && !Ss && Math.abs(state.v) < 0.3) state.v = 0;
-      state.v = Math.max(-3, Math.min(vmax, state.v));
-      const steer = (A ? 1 : 0) - (Dd ? 1 : 0), rate = 2.4 / (1 + Math.abs(state.v) / 7);
-      state.heading += steer * rate * dt * Math.min(1, Math.abs(state.v) / 2.5) * (state.v < 0 ? -1 : 1);
-      state.lean += ((steer * Math.min(1, Math.abs(state.v) / 8) * 0.32) - state.lean) * Math.min(1, dt * 6);
-      const fx = Math.cos(state.heading), fz = -Math.sin(state.heading);
-      const nx = state.pos.x + fx * state.v * dt, nz = state.pos.z + fz * state.v * dt;
-      if (!blocked(nx, nz)) { state.pos.x = nx; state.pos.z = nz; }
-      else if (!blocked(nx, state.pos.z)) { state.pos.x = nx; state.v *= 0.6; }
-      else if (!blocked(state.pos.x, nz)) { state.pos.z = nz; state.v *= 0.6; }
-      else state.v = 0;
-      bike.position.set(state.pos.x, 0, state.pos.z);
-      bike.rotation.order = 'YXZ';                               // heading 0 = east (+x), turning towards north (-z)
-      bike.rotation.set(state.lean, state.heading, 0);
-      for (const w of wheels) w.rotation.x += state.v * dt / 0.34;
-      crank.rotation.x += state.v * dt / 0.34 * 0.5;
-      // cameras: 0 chase, 1 close, 2 first person
-      const back = state.cam === 1 ? 3.2 : 6.5, up = state.cam === 1 ? 1.6 : 2.6, yawc = state.heading + state.orbit;
-      const cx = Math.cos(yawc), cz = -Math.sin(yawc);
-      if (state.cam === 2) {
-        desired.set(state.pos.x + fx * 0.35, 1.66, state.pos.z + fz * 0.35); camera.position.copy(desired);
-        camera.lookAt(state.pos.x + fx * 10, 1.5 + state.pitch * 8, state.pos.z + fz * 10);
-      } else {
-        desired.set(state.pos.x - cx * back * state.zoom, up * state.zoom, state.pos.z - cz * back * state.zoom);
-        camera.position.lerp(desired, Math.min(1, dt * 7));
-        camTarget.set(state.pos.x + fx * 2, 1.2, state.pos.z + fz * 2); camera.lookAt(camTarget);
-      }
-      $('speed').textContent = Math.round(Math.abs(state.v) * 3.6) + ' km/h';
+// Both graphics modes share the same cached orthographic navigation map.
+function buildMap(){
+  const size=baseMap.width=baseMap.height=3072;
+  const g=baseMap.getContext('2d'), scale=size/(extent*2);
+  g.fillStyle='#233639'; g.fillRect(0,0,size,size);
+  g.translate(size/2,size/2); g.scale(scale,scale);
+  const path=pts=>{for(const [x,z] of pts)g.lineTo(x,z);};
+  for(const [items,c] of [[parks,'#386650'],[waterPolys,'#297b98'],[footprints,'#33484b']]){
+    g.fillStyle=c;
+    for(const {p,holes} of items){
+      g.beginPath(); path(p);g.closePath();
+      for(const ring of holes){g.moveTo(...ring[0]);path(ring);g.closePath();}
+      g.fill('evenodd');
     }
-    sun.position.copy(state.pos).addScaledVector(sunDir, 600); sun.target.position.copy(state.pos);
-    sky.position.set(camera.position.x, 0, camera.position.z);
-    labelT -= dt;
-    if (labelT <= 0) { labelT = 0.5; $('place').textContent = placeName(state.pos.x, state.pos.z); drawMinimap(); }
-    $('camlabel').textContent = ['chase camera', 'close camera', 'handlebar view'][state.cam];
   }
-  renderer.render(scene, camera);
+  g.lineCap='round';g.lineJoin='round';
+  for(const way of roads){
+    g.strokeStyle=way.w>=9?'#aec1b7':'#687f7a';
+    g.lineWidth=Math.max(3,way.w*.85);
+    g.beginPath();path(way.pts);g.stroke();
+  }
+  g.strokeStyle='#f9c480';g.lineWidth=14;g.beginPath();path([vista(1990),vista(-150)]);g.stroke();
 }
-window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
-updateHud();
+function drawMap(target,radius,whole=false){
+  const g=target.getContext('2d'),w=target.width,h=target.height,scale=Math.min(w,h)/(2*radius);
+  const x=whole?0:state.pos.x,z=whole?0:state.pos.z;
+  g.fillStyle='#17292c';g.fillRect(0,0,w,h);
+  g.save();g.translate(w/2,h/2);g.scale(scale,scale);g.translate(-x,-z);
+  g.drawImage(baseMap,-extent,-extent,extent*2,extent*2);
+  if(trial) {
+    const next=course[checkpoint];
+    if(next){
+      g.lineWidth=5/scale; g.strokeStyle='#ffc176';
+      g.beginPath();g.moveTo(state.pos.x,state.pos.z);g.lineTo(...next);g.stroke();
+      g.beginPath();g.arc(...next,9/scale,0,Math.PI*2);g.fillStyle='#ff7532';g.fill();
+    }
+  }
+  g.restore();
+  const f=whole?Math.floor(w/42):21;
+  g.font='bold '+f+'px system-ui';g.lineWidth=4;g.strokeStyle='#112423';g.fillStyle='#fff';g.textAlign='center';
+  for(const [key,n,lx,ly] of D.landmarks){
+    if(key==='canopy')continue;
+    const tx=w/2+(lx-x)*scale,ty=h/2+(-ly-z)*scale;
+    if (!whole&&Math.hypot(tx-w/2,ty-h/2)>w*.42)continue;
+    g.fillStyle='#ffad60';g.beginPath();g.arc(tx,ty,whole?6:5,0,Math.PI*2);g.fill();
+    const label=key==='birla_mandir'?'Birla Mandir':n;
+    const offset=key==='jama_masjid'||key==='rashtrapati_bhavan'?1.55:-.8;
+    g.strokeText(label,tx,ty+offset*f);g.fillStyle='white';g.fillText(label,tx,ty+offset*f);
+  }
+  g.save();g.translate(w/2+(state.pos.x-x)*scale,h/2+(state.pos.z-z)*scale);
+  g.rotate(-state.heading+Math.PI/2);
+  const r=whole?20:18;
+  g.beginPath();g.moveTo(0,-r);g.lineTo(r*.67,r*.74);g.lineTo(0,r*.42);g.lineTo(-r*.67,r*.74);g.closePath();
+  g.strokeStyle='#ffffff';g.lineWidth=4;g.stroke();g.fillStyle='#f77827';g.fill();g.restore();
+  if(!whole){g.fillStyle='#fff';g.strokeText('N',w/2,32);g.fillText('N',w/2,32);}
+}
+const readTime=t=>{const cs=Math.round(t*100);return Math.floor(cs/6000)+':'+((cs%6000)/100).toFixed(2).padStart(5,'0')};
+function flash(text,sec=2.6){
+  $('flash').textContent=text;$('flash').hidden=false;flashTime=sec;
+}
+function clearInput(){
+  keys.clear();drag=null;
+  for(const b of document.querySelectorAll('#touch button'))b.classList.remove('active');
+}
+function closePanel(){panel.close();clock=performance.now();clearInput();}
+function dialog(title,body,options=[],css=''){
+  clearInput();panel.className=css;
+  $('content').innerHTML='<h2>'+title+'</h2>'+body;
+  options.forEach(([text,cb],i)=>{
+    const b=document.createElement('button');
+    b.className='action '+(i===0?'primary':'');
+    b.textContent=text;
+    b.onclick=()=>{closePanel();cb();};
+    $('content').appendChild(b);
+  });
+  if(!panel.open)panel.showModal();
+  panel.scrollTop=0;
+}
+function help(){
+  dialog('Controls',`<p>Pedal through the arch or take a timed ride along Kartavya Path. The timer starts on your first pedal stroke.</p>
+  <div class="row"><span>Pedal and brake</span><b>W / S or ↑ / ↓</b></div>
+  <div class="row"><span>Steer</span><b>A / D or ← / →</b></div>
+  <div class="row"><span>Sprint</span><b>Shift or lightning</b></div>
+  <div class="row"><span>Look around and zoom</span><b>Drag / scroll</b></div>
+  <div class="row"><span>City map</span><b>M</b></div>
+  ${softwareMode?'<p>Software graphics active. Flight and extra camera angles require WebGL 2.</p>':`<div class="row"><span>Switch camera</span><b>C</b></div>
+  <div class="row"><span>Fly / land in free ride</span><b>R / F</b></div>
+  <div class="row"><span>Fly up / down</span><b>Space / Shift</b></div>`}
+  <div class="row"><span>Reset / pause</span><b>X / Escape</b></div>
+  <p>On touchscreens, hold the steering and pedal buttons together. Tap the map to jump to a landmark in free ride.</p>`,playing?[['Back to pause',pause]]:[]);
+}
+function credits(){
+  dialog('Credits',`<p>Built in Blender and Three.js using the <a target="_blank" rel="noopener" href="https://gizmo-labs.com/guides/claude-code-blender-city/">Gizmo Labs city workflow</a>.</p>
+  <p>Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> (ODbL), extracted by Geofabrik. Heights and streets include approximations.</p>
+  <p>Sky, Jacaranda, grass and asphalt by Poly Haven artists. Barlow Condensed by the Barlow Project Authors. Three.js by its contributors. Original AI-generated menu artwork.</p>
+  <p><a href="https://github.com/yaduvanshikartik24-ship-it/central-delhi-blender/blob/main/CREDITS.md" target="_blank" rel="noopener">Full credits and asset sources</a></p>`);
+}
+function pause(){
+  if(!playing)return;
+  dialog('Paused','', [['Resume',()=>{}],[trial?'Restart trial':'Reset ride',()=>start(trial)],['Controls',help],['Main menu',menu]]);
+}
+function cityMap(){
+  dialog('City map','<canvas id="map" width="1050" height="1050"></canvas><div id="destinations"></div>',[],'map');
+  drawMap($('map'),extent,true);
+  if(trial)return;
+  for(const [name,x,z,angle] of [['India Gate',...vista(99),-theta],['Connaught Place',634,-1840,Math.PI/2],['Red Fort',2390,-4480,0],['Raisina Hill',-408,-36,Math.PI-theta]]){
+    const b=document.createElement('button');b.textContent=name;
+    b.onclick=()=>{closePanel();relocate(x,z,angle);};
+    $('destinations').appendChild(b);
+  }
+}
+function hud(){
+  $('mode').textContent=state.mode==='fly'?'Flying':trial?'Time trial':'Free ride';
+  $('fly').hidden=trial||softwareMode;
+  $('fly').querySelector('use').setAttribute('href',state.mode==='fly'?'#bikeIcon':'#plane');
+  $('cam').hidden=softwareMode||state.mode==='fly';
+  $('race').hidden=!trial;
+  $('tips').hidden=touchScreen||state.mode==='fly'||actionTime>9;
+}
+function flight(){
+  if(!playing||trial||softwareMode)return;
+  if(state.mode==='ride'){
+    state.mode='fly';state.pos.y=84;state.pitch=-.46;
+    flash('Drag to look around · W to fly · F to land');
+  }else{
+    if(blocked(state.pos.x,state.pos.z))return flash('Move above a road or an open space to land.');
+    state.mode='ride';state.pos.y=0;state.pitch=0;
+  }
+  state.v=0;state.orbit=0;turn=0;hud();
+}
+function switchCamera(){
+  if(softwareMode||state.mode==='fly')return;
+  state.cam=(state.cam+1)%3; state.orbit=state.pitch=0;state.zoom=1;
+  flash(['Chase view','Close view','Rider view'][state.cam],1.2);
+}
+function relocate(x,z,angle){
+  // Find open ground if a map refresh puts the spawn inside a footprint.
+  if(blocked(x,z)){
+    let found=false;
+    for(let r=3;r<120&&!found;r+=3)for(let a=0;a<6.28;a+=.25){
+      const xx=x+r*Math.cos(a),zz=z+r*Math.sin(a);
+      if(!blocked(xx,zz)){x=xx;z=zz;found=true;break;}
+    }
+    if(!found)return flash('No open ground nearby');
+  }
+  state.pos.set(x,0,z);
+  Object.assign(state,{mode:'ride',heading:angle,v:0,orbit:0,pitch:0,lean:0,zoom:1});
+  turn=0;clearInput();hud();
+}
+function resetPosition(){
+  relocate(...vista(trial?startDistance-checkpoint*163+(checkpoint?16:0):99),-theta);
+  if(trial&&started){elapsed+=3;flash('Back on course · +3 seconds');}
+}
+function placeGate(){
+  gate.visible=trial&&checkpoint<course.length;
+  if(!gate.visible)return;
+  const [x,z]=course[checkpoint];
+  gate.position.set(x,.02,z);gate.rotation.y=Math.PI/2-theta;
+  gate.userData.animate(0,checkpoint===course.length-1);
+}
+function start(timed){
+  if(!built)return;
+  trial=timed;playing=true;started=false;elapsed=checkpoint=actionTime=state.cam=state.metres=0;
+  $('menu').hidden=true;$('hud').hidden=false;$('flash').hidden=true;document.body.classList.add('playing');
+  resetPosition();placeGate();clock=performance.now();
+  if(trial)flash('Ride through all seven gates. Pedal to start.',3);
+  else if(softwareMode)flash('Software graphics · WebGL 2 enables full 3D',3);
+  drawFrame(0);
+}
+function menu(){
+  playing=false;clearInput();$('menu').hidden=false;$('hud').hidden=true;
+  document.body.classList.remove('playing');$('free').focus({preventScroll:true});
+}
+function finish(){
+  const storageKey='ride-delhi.v1.vista';
+  let best;
+  try{
+    best=Number(localStorage.getItem(storageKey))||Infinity;
+    localStorage.setItem(storageKey,String(Math.min(elapsed,best)));
+  }catch{}
+  const record=best?(elapsed<best?'Personal best':'Best time '+readTime(best)):'Course complete';
+  started=false;state.v=0;trial=false;hud();
+  dialog('Finish',`<h3>${record}</h3><div class="display" style="font-size:4rem">${readTime(elapsed)}</div><p>1.14 km along Kartavya Path · 7 of 7 gates</p>`,
+    [['Race again',()=>start(true)],['Keep riding',()=>{}],['Main menu',menu]]);
+}
+function raceTick(){
+  if(!trial)return;
+  const [x,z]=course[checkpoint];
+  const dx=state.pos.x-x,dz=state.pos.z-z;
+  const forward=dx*ax+dz*azm,lateral=dz*ax-dx*azm;
+  if(Math.abs(forward)<1.1 && Math.abs(lateral)<4.5){
+    checkpoint++;placeGate();
+    if(checkpoint===course.length){finish();return;}
+    flash('Gate '+checkpoint+' cleared',1.1);
+  } else if(forward>4) resetPosition();
+}
+$('free').onclick=()=>start(false);$('trial').onclick=()=>start(true);
+$('help').onclick=help;$('credits').onclick=credits;
+$('pause').onclick=pause;$('cam').onclick=switchCamera;$('fly').onclick=flight;
+$('mapbtn').onclick=$('minimap').onclick=cityMap;
+$('close').onclick=closePanel;
+panel.oncancel=e=>{e.preventDefault();closePanel();};
+panel.onclick=e=>{if(e.target===panel&&e.target.getBoundingClientRect().left>e.clientX)closePanel();};
+$('full').hidden=!document.fullscreenEnabled;
+$('full').onclick=async()=>{
+ try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}
+ catch{$('full').hidden=true;}
+};
+window.addEventListener('keydown',e=>{
+  if(panel.open){if(e.code==='KeyM'&&panel.className==='map')closePanel();return;}
+  if(!playing||e.metaKey||e.ctrlKey||e.altKey)return;
+  if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
+  if(e.repeat)return;
+  keys.add(e.code);
+  if(e.code==='KeyF'&&state.mode==='fly'||e.code==='KeyR'&&state.mode==='ride')flight();
+  if(e.code==='KeyM')cityMap();
+  if(e.code==='KeyC')switchCamera();
+  if(e.code==='KeyX')resetPosition();
+  if(e.code==='Escape'||e.code==='KeyP'){e.preventDefault();pause();}
+});
+window.addEventListener('keyup',e=>keys.delete(e.code));
+window.addEventListener('blur',clearInput);
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing&&!panel.open)pause();});
+for(const code of ['A','W','S','D','Shift']){
+  const btn=$('btn'+code),key=code==='Shift'?'ShiftLeft':'Key'+code;
+  btn.onpointerdown=e=>{e.preventDefault();btn.setPointerCapture(e.pointerId);keys.add(key);btn.classList.add('active');};
+  btn.onlostpointercapture=btn.onpointerup=btn.onpointercancel=()=>{keys.delete(key);btn.classList.remove('active');};
+  btn.oncontextmenu=e=>e.preventDefault();
+}
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY];};
+canvas.onpointermove=e=>{
+  if(!drag)return;
+  const dx=e.clientX-drag[0],dy=e.clientY-drag[1];drag=[e.clientX,e.clientY];
+  if(state.mode==='fly')state.heading-=dx*.004;
+  else state.orbit-=dx*.006;
+  state.pitch=T.MathUtils.clamp(state.pitch-dy*.003,state.mode==='fly'?-1.45:-.56,.8);
+};
+canvas.onpointerup=canvas.onpointercancel=()=>{drag=null;};
+canvas.onwheel=e=>state.zoom=T.MathUtils.clamp(state.zoom*(1+e.deltaY*.001),.6,2.8);
+
+function advance(dt){
+  const pedal=keys.has('KeyW')||keys.has('ArrowUp');
+  const brake=keys.has('KeyS')||keys.has('ArrowDown');
+  const steer=Number(keys.has('KeyA')||keys.has('ArrowLeft'))-Number(keys.has('KeyD')||keys.has('ArrowRight'));
+  const sprint=keys.has('ShiftLeft')||keys.has('ShiftRight');
+  if(pedal||brake)started=true;
+  if(started)actionTime+=dt;
+  if(trial&&started)elapsed+=dt;
+  if(state.mode==='fly'){
+    const speed=(keys.has('ControlLeft')?240:68)*state.zoom;
+    state.heading+=steer*dt*1.45;
+    state.v=(Number(pedal)-Number(brake))*speed;
+    const d=state.v*dt;
+    state.pos.x=T.MathUtils.clamp(state.pos.x+d*Math.cos(state.heading)*Math.cos(state.pitch),-6100,6100);
+    state.pos.z=T.MathUtils.clamp(state.pos.z-d*Math.sin(state.heading)*Math.cos(state.pitch),-6100,6100);
+    state.pos.y=T.MathUtils.clamp(state.pos.y+d*Math.sin(state.pitch)+dt*46*(Number(keys.has('Space'))-Number(sprint)),5,1900);
+    return;
+  }
+  const accel=pedal?(sprint?6.5:4.5):0;
+  state.v+=dt*(accel-(brake?9:0)-state.v*(pedal?.115:.27));
+  if(!pedal&&!brake && Math.abs(state.v)<.26)state.v=0;
+  state.v=T.MathUtils.clamp(state.v,-3,sprint?17:Math.max(11,state.v-dt*4));
+  turn=T.MathUtils.damp(turn,steer,15,dt);
+  state.lean=T.MathUtils.damp(state.lean,turn*Math.min(1,Math.abs(state.v)/8)*.32,7,dt);
+  state.heading+=dt*turn*2.3/(1+Math.abs(state.v)/6)*T.MathUtils.clamp(state.v/2.2,-1,1);
+  const {x,z}=state.pos, nx=x+state.v*dt*Math.cos(state.heading),nz=z-state.v*dt*Math.sin(state.heading);
+  if(!blocked(nx,nz))state.pos.set(nx,0,nz);
+  else if(!blocked(nx,z)){state.pos.x=nx;state.v*=.63;}
+  else if(!blocked(x,nz)){state.pos.z=nz;state.v*=.63;}
+  else state.v=0;
+  state.metres+=Math.hypot(state.pos.x-x,state.pos.z-z);
+  if(!drag){
+    state.orbit=T.MathUtils.damp(state.orbit,0,4,dt);
+    state.pitch=T.MathUtils.damp(state.pitch,0,4,dt);
+  }
+  raceTick();
+}
+let mapClock=0;
+const sight=new T.Vector3();
+function drawFrame(dt){
+  const {x,z}=state.pos, flying=state.mode==='fly';
+  if(!softwareMode){
+    bike.visible=!flying&&state.cam!==2;
+    bike.position.set(x,.055,z);
+    bike.rotation.set(-state.lean,state.heading,0,'YXZ');
+    bike.userData.ride(dt,state.v,turn);
+    updateStreets(dt,state);
+    if(trial)gate.userData.animate(dt,checkpoint===course.length-1);
+    const yaw=state.heading+state.orbit,c=Math.cos(yaw),s=-Math.sin(yaw);
+    if(flying){
+      camera.position.copy(state.pos);
+      sight.set(x+c,state.pos.y+Math.tan(state.pitch),z+s);
+    }else if(state.cam===2){
+      camera.position.set(x+.4*c,1.57,z+.4*s);
+      sight.set(x+10*c,1.6+state.pitch*8,z+10*s);
+    }else{
+      const back=(state.cam===0?4.45:2.85)*state.zoom;
+      const up=(state.cam===0?2.0:1.44)*Math.sqrt(state.zoom);
+      camera.position.set(x-c*back,Math.max(.55,up),z-s*back);
+      sight.set(x+c*3,1.39+state.pitch*6,z+s*3);
+    }
+    camera.lookAt(sight);
+    const fov=58+Math.min(6,Math.abs(state.v)*.35);
+    const far=flying?9500:1550;
+    if(Math.abs(camera.fov-fov)>.1||camera.far!==far){
+      camera.fov=fov;camera.near=flying?1:.27;camera.far=far;camera.updateProjectionMatrix();
+    }
+    scene.fog.near=flying?300:80;
+    scene.fog.far=flying?5800:890;
+    sky.scale.setScalar(flying?6:1);sky.position.copy(camera.position);
+    sun.target.position.set(Math.round(x*10)/10,0,Math.round(z*10)/10);
+    sun.position.copy(sun.target.position).addScaledVector(sunDir,600);
+    for(const mesh of buildings){
+      const b=mesh.geometry.boundingSphere;
+      mesh.visible=b.center.distanceToSquared(state.pos)<(scene.fog.far+b.radius)**2;
+    }
+    for(const mesh of groves){
+      const b=mesh.boundingSphere,dist=b.center.distanceToSquared(state.pos);
+      mesh.visible=dist<((flying?2750:850)+b.radius)**2;
+      mesh.castShadow=!flying&&dist<(130+b.radius)**2;
+    }
+    renderer.render(scene,camera);
+  }else drawSoftware(dt);
+  $('speed').textContent=Math.round(Math.abs(state.v)*(flying?1:3.6));
+  $('unit').textContent=flying?'M/S':'KM/H';
+  $('distance').textContent=flying?Math.round(state.pos.y)+' m altitude':(state.metres/1000).toFixed(2)+' km';
+  $('pace').style.width=Math.min(100,100*Math.abs(state.v)/(flying?68:17))+'%';
+  if(trial){
+    $('time').textContent=readTime(elapsed);
+    const [tx,tz]=course[checkpoint];
+    $('gates').textContent=(checkpoint===6?'Finish':'Gate '+(checkpoint+1)+' / 7')+' · '+Math.round(Math.hypot(tx-x,tz-z))+' m';
+  }
+  if((mapClock-=dt)<=0||dt===0){
+    $('place').textContent=(x<1350&&x>-370&&Math.abs(z-73-(x-1622)*Math.tan(theta))<50)?'Kartavya Path':placeName(x,z);
+    drawMap($('minimap'),flying?1350:370);
+    mapClock=.1;hud();
+  }
+  if((flashTime-=dt)<=0)$('flash').hidden=true;
+}
+function animate(now){
+  requestAnimationFrame(animate);
+  if(!playing||panel.open||document.hidden)return;
+  const dt=Math.min(.25,Math.max(0,(now-clock)/1000));clock=now;
+  for(let t=dt;t>1e-6&&!panel.open;t-=1/90)advance(Math.min(1/90,t));
+  drawFrame(dt);
+}
+function resize(){
+  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
+  if(renderer)renderer.setSize(innerWidth,innerHeight);
+  else {canvas.width=innerWidth;canvas.height=innerHeight;}
+  if(playing)drawFrame(0);
+}
+window.addEventListener('resize',resize);
+resize();
 requestAnimationFrame(buildStep);
-animate();
+requestAnimationFrame(animate);

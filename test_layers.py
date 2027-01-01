@@ -164,8 +164,8 @@ def data_tests():
             continue
         a = np.asarray(Image.open(p).convert("L").resize((2048, 2048))).astype(np.float32)
         flat = 0
-        for i in range(0, 2048 - 128, 128):
-            for j in range(0, 2048 - 128, 128):
+        for i in range(0, 2048, 128):
+            for j in range(0, 2048, 128):
                 win = a[i:i + 128, j:j + 128]
                 if win.std() < 1.0 or (win.mean() > 185 and win.std() < 15):
                     flat += 1
@@ -196,14 +196,18 @@ for ob in bpy.data.objects:
                 bad_up += 1
 print('SCENE_RESULT', nroof, bad_up)
 # the ground and the water are grids built from numpy: they must face up too
-nground = 0
+nground = ground_faces = water_faces = 0
 for ob in bpy.data.objects:
     if ob.type != 'MESH' or not (ob.name.startswith('Ground') or ob.name.startswith('Water')):
         continue
+    if ob.name.startswith("Water"):
+        water_faces += len(ob.data.polygons)
+    else:
+        ground_faces += len(ob.data.polygons)
     gn = [0.0] * (len(ob.data.polygons) * 3)
     ob.data.polygons.foreach_get('normal', gn)
     nground += sum(1 for p in range(len(ob.data.polygons)) if gn[p * 3 + 2] <= 0.0)
-print('GROUND_RESULT', nground)
+print('GROUND_RESULT', nground, ground_faces, water_faces)
 '''
 
 
@@ -218,9 +222,10 @@ def scene_tests(blend):
         check(False, "scene test ran: " + r.stderr[-500:])
         return
     nroof, bad = map(int, line[-1].split()[1:])
-    check(bad == 0, f"every roof face in the built scene faces up ({nroof:,} roof faces, {bad} facing down)")
+    check(nroof > 0 and bad == 0, f"every roof face in the built scene faces up ({nroof:,} roof faces, {bad} facing down)")
     gl = [l for l in r.stdout.splitlines() if l.startswith("GROUND_RESULT")]
-    ng = int(gl[-1].split()[1]) if gl else -1
+    ng, ground, water = map(int, gl[-1].split()[1:]) if gl else (-1, 0, 0)
+    check(ground > 0 and water > 0, f"{ground:,} terrain and {water:,} water faces tested")
     check(ng == 0, f"ground and water faces point up ({ng} facing down)")
 
 
