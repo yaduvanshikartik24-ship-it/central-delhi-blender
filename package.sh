@@ -26,7 +26,7 @@ cp -r renders/final renders/stage "$DEST/renders/"
 cp renders/check_map.png renders/sun_check.jpg renders/stages_hero_vista.jpg "$DEST/renders/" 2>/dev/null || true
 cp -r licenses requirements.txt test_game.mjs *.py config.json Makefile NOTES.md render_all.sh package.sh "$DEST/pipeline/"
 cp README.md CREDITS.md "$DEST/" 2>/dev/null || true
-cp -r game "$DEST/game"                      # the browser game (self-contained page and its sources)
+cp -r game "$DEST/game"                      # Dead Signal ES modules and assets, served over local HTTP
 du -sh "$DEST"/* | sort -h
 cd "$(dirname "$DEST")"
 zip -q -r central_delhi_3d.zip "$(basename "$DEST")" -x '*.log'

@@ -19,7 +19,8 @@ def main(out):
     sun = json.load(open(os.path.join(common.DATA, "sun.json"))) if os.path.exists(os.path.join(common.DATA, "sun.json")) else {}
     cfg = common.CONFIG
     h = rep["heights"]
-    est = rep["estimated_share"] * 100
+    est = rep.get("inferred_including_defaults", rep["estimated_share"]) * 100
+    elevation = rep.get("elevation_source", "NASA SRTM via OpenTopoData")
 
     def authors(a):
         if not a:
@@ -44,10 +45,8 @@ def main(out):
 
     text = f"""# Central Delhi in 3D - Blender scene built from OpenStreetMap
 
-A full 3D model of Central Delhi in Blender, built from open map data with the ten-stage pipeline of the
-Gizmo Labs guide *Build any city in 3D with Claude Code and Blender*
-(https://gizmo-labs.com/guides/claude-code-blender-city/). Every stage of the guide was reproduced for this
-place, with the guide's credits carried over to the assets this build actually uses.
+This model of Central Delhi adapts the [Gizmo Labs city guide](https://gizmo-labs.com/guides/claude-code-blender-city/)
+to open map data for Delhi. The asset credits below describe this build.
 
 ![The city](renders/final/hero_vista_final.png)
 
@@ -66,7 +65,7 @@ place, with the guide's credits carried over to the assets this build actually u
 |---|---|
 | Pick the place | `config.json` with the anchor, the box and the named cameras. |
 | Get the map data | OpenStreetMap, Geofabrik *India / Northern Zone* extract (226 MB), cut to the box with osmium (pyosmium) into layers: buildings, roads, railways, water, parks, trees. |
-| Get the ground | NASA SRTM 30 m through OpenTopoData on a {cfg['elevation']['grid_spacing_m']} m grid ({rep['ground_bare_earth_m'][0]:.0f}-{rep['ground_bare_earth_m'][1]:.0f} m), filtered to bare earth (lowest value in a {cfg['elevation']['bare_earth_window_m']} m window, then smoothed). |
+| Get the ground | {elevation} on a {cfg['elevation']['grid_spacing_m']} m grid ({rep['ground_bare_earth_m'][0]:.0f}-{rep['ground_bare_earth_m'][1]:.0f} m), filtered to bare earth (lowest value in a {cfg['elevation']['bare_earth_window_m']} m window, then smoothed). |
 | Turn footprints into buildings | Height tag first ({h['tagged']:,}), then building:levels ({h['levels']:,}), otherwise a guess from the heights the map knows: within {cfg['heights']['local_radius_m']} m if at least {cfg['heights']['local_min_known']} are known ({h['local_estimate']:,}), else the whole city ({h['city_estimate']:,}, median {h['city_median_m']:.1f} m). Buildings under {cfg['heights']['small_area_m2']} m2 and types with a usual height get a set one ({h['set_by_type_or_size']:,}). Random choices are seeded per building. |
 | Check a map before opening Blender | `renders/check_map.png`: every building by roof height, the river, parks, the anchor and the inner zones. |
 | Spend detail only where the camera goes | Inner zone {cfg['inner_radius_m']} m around the anchor plus Connaught Place ({rep['buildings_inner_zone']:,} buildings with real windows, balconies, colonnades and rooftop tanks) and a plain outer city of {rep['buildings_outer']:,} blocks in {cfg['tile_size_m']} m tiles. |
@@ -93,13 +92,19 @@ Same camera, five stages, as in the guide:
 ### Monuments (plain stone, arches and domes)
 {mon_list}
 
-## Play it: Ride Delhi
+## Dead Signal · Delhi After Dark
 
-`game/index.html` is a self-contained browser game set in the same city, built from the same OpenStreetMap layers
-(`export_game_data.py`, `build_game.py`; three.js r160, MIT): fly over Central Delhi, land on a bike with F and ride
-anywhere, with the sun where the Blender scene has it. It is an original game in the spirit of browser
-"ride around the city" experiences; nothing in it is copied from another site. Map data (c) OpenStreetMap
-contributors (ODbL); no satellite imagery is used, so the game can be published.
+[Play Dead Signal](https://yaduvanshikartik24-ship-it.github.io/central-delhi-blender/game/) or run
+`python3 -m http.server 8000` in the folder containing `game/` and visit [the local game](http://localhost:8000/game/).
+The game uses a small section of the same map near India Gate. The full city is available in Blender.
+
+Survive five waves. Pick one upgrade after each of the first four. Move with WASD or the arrow keys.
+Aim and fire with the mouse or touchscreen, or hold Space or Fire for assisted targeting.
+Press Q to change weapons, R to reload and E to release an electric pulse. Use P or Esc to pause,
+M for sound and F for fullscreen. Touch controls are available on screen.
+
+The game defaults to 1920 × 1080. Choose 720p, 1080p, 1440p or 2160p in graphics settings.
+Three.js uses WebGL 2 with a Canvas fallback. The browser loads local modules and assets.
 
 ## Renders
 
@@ -113,15 +118,15 @@ The check map: `renders/check_map.png`. The five stages of one camera: `renders/
 
 ## Files
 
-- `scene/central_delhi.blend` - the scene (Blender 4.5). Textures and imagery are referenced relative to it, from `data/assets/` and `data/imagery/`.
+- `scene/central_delhi.blend` - the Blender scene. Textures and imagery are referenced relative to it, from `data/assets/` and `data/imagery/`.
 - `scene/central_delhi_showcase.glb` - the central area as one glTF file (plain blocks of the detailed zone, monuments, pitched
   roofs, water, a reduced copy of the imagery and low-poly trees; `export_glb.py`) for viewers that do not open `.blend` files.
 - `renders/` - the final frames (`final/`, the hero also as `hero_vista_final_4k.png`), the five stage frames (`stage/`), the stage strip and the check map.
-- `pipeline/` - every stage script, the config, the Makefile and the tests, so the city can be rebuilt or moved to another place.
+- `pipeline/` - the stage scripts, configuration, Makefile and tests.
+- `game/` - Dead Signal, its source modules, artwork and map snapshot.
 
-In the GitHub repository only the code, the credits and the renders are present. The map data, the imagery, the
-assets and the `.blend` are made again by the stages below (they are large, and the imagery is not ours to
-redistribute).
+The GitHub repository includes a processed map snapshot. The stages below retrieve the larger source
+datasets, imagery and assets and rebuild the detailed Blender scene.
 
 ## Rebuild
 
@@ -150,15 +155,23 @@ Downloaded from Geofabrik (https://download.geofabrik.de/), India / Northern Zon
 
 Imagery Esri, Vantor, Earthstar Geographics, GIS User Community, from Esri World Imagery. Shown for teaching, not for sale.
 
-Elevation NASA SRTM, through OpenTopoData (https://www.opentopodata.org/).
+Elevation {elevation}. Sources include [Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/)
+and [OpenTopoData](https://www.opentopodata.org/).
 
 Sky {sky['name']} (https://polyhaven.com/a/{sky['slug']}){authors(sky['authors'])}, from Poly Haven, CC0.
 
 Tree {tree['name']} (https://polyhaven.com/a/{tree['slug']}){authors(tree['authors'])}, on Poly Haven, CC0.
 
-Software Blender (https://www.blender.org/). The pipeline is the one described in the Gizmo Labs guide
-(https://gizmo-labs.com/guides/claude-code-blender-city/); this build was driven by z.ai's coding agent
-rather than Claude Code.
+Software Blender (https://www.blender.org/). The original Delhi pipeline used z.ai’s coding agent.
+The updated build, portable model, tests and Dead Signal were developed with OpenAI Codex.
+
+Dead Signal uses the [Three.js MIT license](game/vendor/THREE-LICENSE.txt) and
+[Barlow Condensed](game/art/Barlow-OFL.txt) by the Barlow Project Authors under SIL OFL 1.1.
+The map snapshot and arena extract are © OpenStreetMap contributors, ODbL 1.0.
+Additional CC0 textures come from Poly Haven, including [Asphalt 02](https://polyhaven.com/a/asphalt_02)
+by Rob Tuytel, [Grass Ground](https://polyhaven.com/a/grass_ground) by Charlotte Baglioni and
+[Rectangular Paving](https://polyhaven.com/a/rectangular_paving) by Dimitrios Savva.
+The main menu uses an original OpenAI-generated illustration.
 
 Textures CC0, from Poly Haven (https://polyhaven.com/): {', '.join(tex)}.
 

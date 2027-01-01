@@ -4,7 +4,8 @@
 #   make process   OSM -> layers, heights, bare earth, roofs  (data/layers.npz)
 #   make preview   the check map (buildings by height, water, parks)  renders/check_map.png
 #   make scene     build the .blend
-#   make test      geometry tests on the processed layers and the scene
+#   make test      geometry tests on the processed layers
+#   make test-game check browser modules, run survival tests and verify the arena
 #   make render    test frames from the named cameras
 #   make all       fetch process preview scene test render
 
@@ -60,8 +61,12 @@ render: render.py out/central_delhi.blend
 game:
 	$(PY) build_game.py
 
-test-game: game
+test-game:
+	@for src in game/*.js game/vendor/*.js game/tools/*.mjs test_game.mjs; do \
+		node --input-type=module --check < "$$src" || { echo "Syntax check failed in $$src" >&2; exit 1; }; \
+	done
 	node test_game.mjs
+	$(PY) build_game.py --check
 
 snapshot: data/layers.npz
 	$(PY) export_game_data.py
@@ -92,8 +97,3 @@ verify: scene
 
 sun: data/layers.npz
 	$(PY) sun.py
-
-.PHONY: test-defence
-test-defence:
-	@for src in defence/*.js; do node --input-type=module --check < "$$src" || exit 1; done
-	node test_defence.mjs

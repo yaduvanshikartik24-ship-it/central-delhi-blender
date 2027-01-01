@@ -18,9 +18,11 @@
 - `render_all.sh` all stage frames, all final frames, the 4K hero
 - `test_layers.py` geometry tests (+ `--scene` for the roof test inside Blender)
 - `make_readme.py`, `make_montage.py`, `package.sh` the deliverable
-- `export_game_data.py`, `build_game.py` -> `game/index.html`: Ride Delhi, a self-contained browser game (fly over
-  the city, land on a bike, ride anywhere) built from the same layers with three.js. Published in the repository
-  and on its GitHub Pages site; no imagery in it.
+- `export_game_data.py` exports the map snapshot in `game/data.js` for the portable Blender scene and Dead Signal.
+- `build_game.py` derives the India Gate arena in `game/sector.js`. Use `make game` to refresh it and `make test-game` to check it without rewriting files.
+- `game/index.html` loads the game as local ES modules. Run `python3 -m http.server 8000` at the repository root and visit [the local game](http://localhost:8000/game/).
+- `game/survival.js` runs the same simulation for WebGL 2 and Canvas. `test_game.mjs` tests both manual and assisted aiming at 60 simulation steps per second.
+- `game/tools/` contains the optional Node.js scripts that render the Canvas scenery, character sprites and first-person art. The finished assets are included in `game/art/`.
 
 Large downloads are cached in `/tmp/central_delhi_cache` (CENTRAL_DELHI_CACHE).
 

@@ -1,80 +1,50 @@
-# Delhi Shield · Air & Ground
+# Dead Signal · Delhi After Dark
 
-**[Play Delhi Shield](https://yaduvanshikartik24-ship-it.github.io/central-delhi-blender/defence/)** · [Play Ride Delhi](https://yaduvanshikartik24-ship-it.github.io/central-delhi-blender/game/) · [Credits](CREDITS.md)
+**[Play Dead Signal](https://yaduvanshikartik24-ship-it.github.io/central-delhi-blender/game/)** · [Blender editions](#blender-editions) · [Map check](renders/check_map.png) · [Build report](data/process_report.json) · [Credits and licenses](CREDITS.md)
 
-Fly an Indian fighter above the Central Vista or join the ground squad on Kartavya Path. Keep the city shield powered through three waves of Pakistani jets and infantry. This is a fictional single-player arcade campaign. The shield relay, unit positions, encounters and aircraft are invented for the game.
+The last radio tower is still transmitting. Hold the avenue at India Gate through five waves of infected in this single-player, first-person survival game. Pick **Rookie**, **Survivor** or **Nightmare**. A successful run takes about three minutes.
 
-[![Delhi Shield fighter and wingman banking over India Gate](renders/shield-air.jpg)](https://yaduvanshikartik24-ship-it.github.io/central-delhi-blender/defence/)
-
-Start on **Cadet**, **Pilot** or **Ace**. Let go of the steering controls to track a target automatically. Hold fire when the bracket turns gold. Watch the number next to the role switch to see how many enemies are on the other front. The computer takes over the role you leave, and your other teammates remain active. You can switch during the three-second respawn countdown.
-
-| Action | Desktop | Touch |
-| --- | --- | --- |
-| Bank or move sideways | A / D or left / right arrows | Drag the stick left or right |
-| Climb or advance, dive or retreat | W / S or up / down arrows | Drag up or down |
-| Boost or sprint | Hold Shift | Drag to the edge |
-| Fire | Hold Space or the primary mouse button | Hold Fire |
-| Switch pilot and soldier | Q | Tap Ground or Air |
-| Use Sky Pulse in the jet or Rally on the ground | E | Tap the ability |
-| Pause | Esc or P | Tap pause |
-| Mute or fullscreen | M or F | Tap the corresponding icon where supported |
-
-Sky Pulse targets nearby attacking aircraft. Rally hits nearby attackers on foot and repairs up to seven shield points. Each ability recharges independently. Chaining successful hits on different units increases your score. Personal bests stay on your device when local storage is available.
-
-[![Ground squad on Kartavya Path](renders/shield-ground.jpg)](https://yaduvanshikartik24-ship-it.github.io/central-delhi-blender/defence/)
-
-These images show the WebGL scenes without the interface. The game uses the same OpenStreetMap snapshot as the Blender project. It extrudes nearby footprints and uses an overhead texture for the distant city. It has a flat flight terrain, simplified buildings and a limited play area around the relay. A separate Canvas renderer projects the ground and units when WebGL 2 is unavailable. The two renderers share a fixed-step simulation. Visual detail and frame rate vary with the device.
-
-### Run and test the defence game
-
-Serve the repository root and visit `http://localhost:8000/defence/`. The game uses local ES modules and shared files in `game/`, including the Three.js bundle. Deploy both directories together. There are no server APIs or external asset downloads.
-
-```sh
-make test-defence
-python3 -m http.server 8000
-```
-
-The simulation tests cover a player win and an idle loss on each difficulty, deterministic replay, steering, supporting units, target selection, abilities, respawns and the final score. The menu illustration is separate from gameplay. Below are the cycling game and Blender workflows.
-
-# Ride Delhi · Central Delhi in Blender
-
-**[Play Ride Delhi](https://yaduvanshikartik24-ship-it.github.io/central-delhi-blender/game/)** · [Map check](renders/check_map.png) · [Build report](data/process_report.json) · [Credits and licenses](CREDITS.md)
-
-Start at India Gate in **Free Ride** or choose one of two routes in **Time Trial**. Sprint down 1.14 km of Kartavya Path through seven gates, or steer around 18 gates on the Inner Circle at Connaught Place. The [circuit](game/inner-circle.js) follows the mapped road around Central Park for just under 800 metres. The clock starts when you pedal. Resetting to the previous checkpoint adds three seconds. Each route has its own best time on this device when browser storage is available.
-
-[![India Gate at blue hour in the WebGL game](renders/ride-evening.jpg)](https://yaduvanshikartik24-ship-it.github.io/central-delhi-blender/game/)
-
-The image shows the WebGL scene without the interface. Compare the same view in [daylight](renders/ride-day.jpg).
+[![Dead Signal at India Gate by night](renders/dead-signal.jpg)](https://yaduvanshikartik24-ship-it.github.io/central-delhi-blender/game/)
 
 ## Controls
 
-| Action | Keyboard or mouse |
-| --- | --- |
-| Pedal, brake or reverse, steer | W/S and A/D or arrow keys |
-| Sprint | Shift |
-| Pan and zoom | Drag and scroll |
-| Map | M. Choose India Gate, Connaught Place, Central Park, Red Fort or Raisina Hill |
-| Reset and pause | X and Escape |
-| Switch among three camera views | C |
-| Toggle daylight and blue hour | L |
-| Save a 4K PNG without the controls | K or Pause → Save 4K photo |
-| Fly in Free Ride and land with WebGL 2 | R and F. Use Space and Shift to change altitude |
+| Action | Keyboard and mouse | Touch |
+| --- | --- | --- |
+| Move and sidestep | WASD or arrow keys | Drag the movement pad |
+| Aim and fire | Point and hold the primary mouse button | Touch the target |
+| Fire with aim assist | Hold Space | Hold Fire |
+| Switch carbine and shotgun | Q | Tap the weapon button |
+| Reload | R | Tap Reload |
+| Release an electric pulse | E | Tap Pulse |
+| Pause | P or Esc | Tap pause |
+| Mute sound | M | Tap the speaker |
+| Toggle fullscreen | F | Tap fullscreen where supported |
 
-On a phone, hold the pedal and steering buttons together. The map and pause controls are at the top right.
+Use the carbine for headshots. Switch to the shotgun when several enemies close in together. Empty magazines reload automatically, and each weapon keeps its own ammunition when you switch. A quick sidestep during an attack can dodge the blow. If a runner closes in while you reload, use **Pulse** to stun and push back enemies within 20 metres. It takes 13 seconds to recharge before upgrades.
 
-**Graphics.** Open **Graphics** before a ride or from the pause menu. High is the default. Use Eco to reduce resolution and turn off dynamic shadows, or Ultra to render up to 8.3 megapixels depending on your screen. The panel shows the current resolution. Try Blue hour to see the lamps along Kartavya Path and the floodlights at India Gate.
+Headshots deal extra damage. Get another kill within 3.6 seconds to extend your streak. Medkits, ammunition and pulse charges drift toward you. After each of the first four waves, choose one of three upgrades. Save some firepower for the giant in wave five. Clear every enemy to win. If your health reaches zero, start a fresh run.
 
-WebGL 2 enables the articulated rider, textured architecture, moving traffic and free flight. If unavailable, the Canvas renderer uses a [Blender render of India Gate](game/bake_gate.py), simplified vehicles and perspective scenery. Both modes provide three cameras, lighting controls, the same course geometry and the same timing rules. The menu is an illustration.
+[![The giant in the final wave](renders/boss.jpg)](https://yaduvanshikartik24-ship-it.github.io/central-delhi-blender/game/)
 
-**Offline play.** Open a local copy of `game/index.html`. It contains Three.js, the map, textures, typeface and all game logic. No API keys or network requests are required for play. This browser edition uses simplified, level ground for cycling. The Blender model and game share map data, and each has its own geometry and lighting implementation.
+## Graphics and sound
 
-## Exploring the map
+The graphics button shows the current resolution. The default is **Full HD at 1920 × 1080 in 16:9**. Select 720p for smoother play on slower devices or try 1440p or 2160p on a larger screen.
 
-In **Free Ride**, click or tap a point on the city map to start on the nearest passable street within 100 m. Hover over a building footprint to read its modelled height, class and the source of the estimate. The game checks the widths of 915 elevated ways when testing water crossings. A street drawn over water is rideable only where an elevated segment allows it.
+Three.js uses WebGL 2 to animate the infected and light the wet avenue. Browsers without WebGL 2 use a Canvas fallback with a rendered backdrop and animated sprites made from the same models. Both modes share the aiming and movement rules. Web Audio generates the rain, approaching growls, footsteps and weapon effects. A heartbeat warns you when health runs low.
 
-[![The Canvas software renderer at Connaught Place](renders/inner-circle.jpg)](https://yaduvanshikartik24-ship-it.github.io/central-delhi-blender/game/)
+The arena sits about 122 metres west of India Gate. [build_game.py](build_game.py) uses the Blender project's OpenStreetMap snapshot to align the avenue, arch, canopy and nearby trees. The game uses a small, level play area with fictional encounters and additional scenery. The Blender editions below cover the wider city.
 
-The WebGL scene places 527 colonnade bays along eligible Connaught Place building edges, avoiding mapped paths. An animated tricolour stands at the [Central Park flagpole](https://www.openstreetmap.org/node/3686760511). The arcades, shopfronts, tanks and windows are procedural. The exporter carries 53 building classes, construction material choices, height sources and roof geometry to the game. The 186 pitched roofs come from the same processed footprint rings as the Blender terrain scene. Their slopes and ridge heights are modelled.
+## Run and test locally
+
+From the repository root, start a local web server and open [localhost:8000/game/](http://localhost:8000/game/). The browser loads ES modules and assets from the server. All game assets are included.
+
+```sh
+python3 -m http.server 8000
+```
+
+Run `make test-game` with Python 3.12 and Node.js 20 or later. No npm packages are needed for these checks. The target checks module syntax, runs [gameplay tests](test_game.mjs) and verifies that [sector.js](game/sector.js) matches the map. Tests cover manual and assisted wins and idle losses on all three difficulties, headshots, dodging, weapon switching, reloading, pickups, pulse cooldown and upgrades. Use a browser to check graphics, sound and touch input.
+
+To update the map extract after changing `game/data.js`, run `make game` and commit the regenerated `game/sector.js`. GitHub Pages serves the game at `/game/` under the project site. The project root and the old `/defence/` address both redirect there.
 
 ## Blender editions
 
@@ -88,11 +58,11 @@ The WebGL scene places 527 colonnade bays along eligible Connaught Place buildin
 
 The map covers about 12.3 × 12.3 km around 28.6136° N, 77.2129° E. One Blender unit equals one metre. X runs east, Y north and Z up. The covered area reaches the Red Fort, the Yamuna and Humayun’s Tomb.
 
-The processed snapshot has **38,930 building footprints, 36,591 road ways, 1,163 railway ways, 95 water polygons and 1,464 green areas**. The game discards five degenerate road paths after coordinates are rounded to half metres. Most building heights are inferred. Only 435 have a height tag and 2,149 give a floor count. The other 93.36% use type, size or statistical estimates. The models depict the city for visualization and gameplay. Facades, traffic, route access, vegetation and some architectural details are artistic approximations.
+The processed snapshot has **38,930 building footprints, 36,591 road ways, 1,163 railway ways, 95 water polygons and 1,464 green areas**. Most building heights are inferred. Only 435 have a height tag and 2,149 give a floor count. The other 93.36% use type, size or statistical estimates. Facades, vegetation and some architectural details are artistic approximations.
 
 ## Reproduce the build
 
-From the repository root, use Blender 4.3.2 or a compatible release, Python 3.12 and Make. The browser bundle can be rebuilt with the Python standard library. Node.js 20+ runs the simulation checks without npm dependencies.
+From the repository root, use Blender 4.3.2 or a compatible release, Python 3.12 and Make. The arena exporter uses the Python standard library. The game and portable scene share the [map snapshot](game/data.js).
 
 ```sh
 make test-game
@@ -114,11 +84,11 @@ make scene verify test-pack
 make snapshot test-game
 ```
 
-Use `make dem` alone to sample the configured OpenTopoData service. The full build uses imagery for teaching, so review [source terms](CREDITS.md) first. Use only locally generated intermediate files. Some stages read Python pickles. Set `CENTRAL_DELHI_CACHE` to choose a download cache. The scene files are generated outside version control.
+Use `make dem` alone to sample the configured OpenTopoData service. The full build uses imagery for teaching. Review the [source terms](CREDITS.md) before sharing renders or scene files. Use only locally generated intermediate files. Some stages read Python pickles. Set `CENTRAL_DELHI_CACHE` to choose a download cache. The scene files are generated outside version control.
 
 ## Applying the Gizmo Labs workflow to Delhi
 
-This is an independent Delhi implementation of the [Gizmo Labs city guide](https://gizmo-labs.com/guides/claude-code-blender-city/). The original project already included the core stages. This revision rebuilds the city, improves road continuity, filters canopy points around road corridors, checks geometry, packages two standalone scenes and expands the game.
+This is an independent Delhi implementation of the [Gizmo Labs city guide](https://gizmo-labs.com/guides/claude-code-blender-city/). The scripts process map data, model the city in Blender, check geometry and package two standalone scenes.
 
 | Step | Implementation |
 | --- | --- |
@@ -147,9 +117,5 @@ The texture cap reduces memory for test frames only. See [render_all.sh](render_
 ## Reference gallery from the original build
 
 [Five-stage comparison](renders/stages_hero_vista.jpg) · [Central Vista](renders/final/hero_vista_final.png) · [India Gate](renders/final/india_gate_final.png) · [Raisina Hill](renders/final/raisina_hill_final.png) · [Connaught Place](renders/final/connaught_place_final.png) · [Parliament](renders/final/parliament_final.png)
-
-## Publishing and verification
-
-Edit the source files under `game/`, then run `make test-game` and commit the generated HTML alongside the sources. Publishing the root of `main` on GitHub Pages serves the game at `/game/`. The root points to the game. [test_game.mjs](test_game.mjs) exercises both simulation paths, including checkpoint completion, reset, map jumps, cameras and finite geometry. It uses a mock renderer. Visual checks still require a browser.
 
 Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. Reference imagery by Esri, Vantor, Earthstar Geographics and the GIS User Community. See [CREDITS.md](CREDITS.md) for asset sources, contributors and licenses.
