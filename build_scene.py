@@ -889,11 +889,12 @@ except Exception as exc:  # noqa: BLE001
 
 # textures the libraries reference with their own relative paths: point them at data/assets/textures,
 # and halve their resolution in memory (they are seen on 68,000 small instances)
+TEX_FILES = {f.lower(): f for f in os.listdir(os.path.join(ASSETS, "textures"))}   # the libraries use lowercase names
 for img in bpy.data.images:
     if img.size[0] == 0 and img.filepath:
-        cand = os.path.join(ASSETS, "textures", os.path.basename(img.filepath.replace("\\", "/")))
-        if os.path.exists(cand):
-            img.filepath = cand
+        real = TEX_FILES.get(os.path.basename(img.filepath.replace("\\", "/")).lower())
+        if real:
+            img.filepath = os.path.join(ASSETS, "textures", real)
             img.reload()
     if img.size[0] > 1024 and img.users and any(m.name.startswith(("jacaranda", "street_lamp")) for m in bpy.data.materials if m.use_nodes and any(n.type == "TEX_IMAGE" and n.image == img for n in m.node_tree.nodes)):
         img.scale(1024, int(1024 * img.size[1] / img.size[0]))
